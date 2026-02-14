@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Place Juice Order - JuiceBiz</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <span>JuiceBiz</span>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="place-juice-order.html">Juice Order</a>
+            <a href="my-orders.html">My Orders</a>
+            <a href="/login.html">Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Place Juice Order</h1>
+        <div id="alert" class="alert hidden"></div>
+        <div class="card">
+            <div id="lineItems"></div>
+            <button type="button" class="btn btn-secondary mt-1" id="addRow">Add line item</button>
+            <label class="mt-1">Delivery date</label>
+            <input type="date" id="deliveryDate" min="">
+            <p class="mt-1"><strong>Subtotal: </strong><span id="subtotal">0</span> GHS</p>
+            <p><strong>Minimum payment (50%): </strong><span id="minPayment">0</span> GHS</p>
+            <button type="button" class="btn btn-primary mt-1" id="submitOrder">Submit order</button>
+        </div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        let flavors = [], containers = [];
+        const setMinDate = () => { document.getElementById('deliveryDate').min = new Date().toISOString().slice(0,10); };
+        setMinDate();
+        function addRow() {
+            const div = document.createElement('div');
+            div.className = 'card mb-1';
+            div.innerHTML = `
+                <label>Flavor</label>
+                <select class="flavorSelect"><option value="">Select</option>${flavors.map(f => `<option value="${f.id}">${f.name}</option>`).join('')}</select>
+                <label>Container</label>
+                <select class="containerSelect"><option value="">Select</option>${containers.map(c => `<option value="${c.id}">${c.name} (${c.capacityMl}ml) - GHS ${c.price}</option>`).join('')}</select>
+                <label>Quantity</label>
+                <input type="number" class="qtyInput" min="1" value="1">
+                <button type="button" class="btn btn-secondary removeRow">Remove</button>
+            `;
+            div.querySelector('.removeRow').onclick = () => { div.remove(); calc(); };
+            div.querySelector('.containerSelect').onchange = calc;
+            div.querySelector('.qtyInput').oninput = calc;
+            document.getElementById('lineItems').appendChild(div);
+        }
+        function calc() {
+            let total = 0;
+            document.querySelectorAll('#lineItems .card').forEach(card => {
+                const cid = card.querySelector('.containerSelect').value;
+                const qty = parseInt(card.querySelector('.qtyInput').value) || 0;
+                const cont = containers.find(x => x.id == cid);
+                if (cont) total += Number(cont.price) * qty;
+            });
+            document.getElementById('subtotal').textContent = total.toFixed(2);
+            document.getElementById('minPayment').textContent = (total * 0.5).toFixed(2);
+        }
+        document.getElementById('addRow').onclick = addRow;
+        document.getElementById('submitOrder').onclick = async () => {
+            const items = [];
+            document.querySelectorAll('#lineItems .card').forEach(card => {
+                const fid = card.querySelector('.flavorSelect').value;
+                const cid = card.querySelector('.containerSelect').value;
+                const qty = parseInt(card.querySelector('.qtyInput').value) || 0;
+                if (fid && cid && qty >= 1) items.push({ juiceFlavorId: +fid, containerTypeId: +cid, quantity: qty });
+            });
+            const deliveryDate = document.getElementById('deliveryDate').value;
+            if (!items.length) { showAlert('Add at least one item', true); return; }
+            if (!deliveryDate) { showAlert('Select delivery date', true); return; }
+            try {
+                await post('/api/juices/orders', { items, deliveryDate });
+                showAlert('Order placed successfully.', false);
+                window.location.href = 'my-orders.html';
+            } catch (e) {
+                showAlert(e.error || 'Failed to place order', true);
+            }
+        };
+        function showAlert(msg, isError) {
+            const el = document.getElementById('alert');
+            el.textContent = msg;
+            el.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            el.classList.remove('hidden');
+        }
+        (async () => {
+            await ensureAuth();
+            flavors = await get('/api/juices/flavors');
+            containers = await get('/api/juices/containers');
+            addRow();
+        })().catch(() => {});
+    </script>
+</body>
+</html>

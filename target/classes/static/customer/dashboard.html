@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard - JuiceBiz</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <span>JuiceBiz - <span id="userName">Customer</span></span>
+            <div>
+                <a href="dashboard.html">Dashboard</a>
+                <a href="place-juice-order.html">Juice Order</a>
+                <a href="rentals.html">Rentals</a>
+                <a href="services.html">Services</a>
+                <a href="my-orders.html">My Orders</a>
+                <a href="payments.html">Payments</a>
+                <a href="#" id="logout">Logout</a>
+            </div>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Dashboard</h1>
+        <div id="alert" class="alert hidden"></div>
+        <div class="grid grid-3">
+            <div class="card">
+                <div class="muted">Pending orders</div>
+                <div id="pendingCount" style="font-size:1.5rem; font-weight:600;">-</div>
+            </div>
+            <div class="card">
+                <div class="muted">Outstanding balance</div>
+                <div id="outstandingBalance" style="font-size:1.5rem; font-weight:600;">-</div>
+            </div>
+        </div>
+        <h2>Quick links</h2>
+        <p>
+            <a href="place-juice-order.html" class="btn btn-primary">Place juice order</a>
+            <a href="rentals.html" class="btn btn-secondary">Rent equipment</a>
+            <a href="services.html" class="btn btn-secondary">Book service</a>
+            <a href="my-orders.html" class="btn btn-secondary">My orders</a>
+        </p>
+        <h2>Recent orders</h2>
+        <div id="recentOrders" class="card"></div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        document.getElementById('logout').onclick = async (e) => {
+            e.preventDefault();
+            await get('/api/auth/logout');
+            window.location.href = '/login.html';
+        };
+        (async () => {
+            const user = await ensureAuth();
+            document.getElementById('userName').textContent = user.fullName;
+            const dash = await get('/api/dashboard/customer');
+            document.getElementById('pendingCount').textContent = dash.pendingOrdersCount ?? 0;
+            document.getElementById('outstandingBalance').textContent = 'GHS ' + (dash.outstandingBalance ?? 0).toFixed(2);
+            const recent = [
+                ...(dash.recentJuiceOrders || []).map(o => ({ type: 'Juice', ref: o.orderNumber, total: o.totalAmount, status: o.status })),
+                ...(dash.recentRentalOrders || []).map(o => ({ type: 'Rental', ref: o.orderNumber, total: o.totalAmount, status: o.status })),
+                ...(dash.recentServiceBookings || []).map(b => ({ type: 'Service', ref: b.bookingNumber, total: b.totalAmount, status: b.status }))
+            ].slice(0, 10);
+            document.getElementById('recentOrders').innerHTML = recent.length
+                ? '<table><tr><th>Type</th><th>Ref</th><th>Total</th><th>Status</th></tr>' + recent.map(r => `<tr><td>${r.type}</td><td>${r.ref}</td><td>GHS ${Number(r.total).toFixed(2)}</td><td><span class="badge badge-${(r.status||'').toLowerCase()}">${r.status}</span></td></tr>`).join('') + '</table>'
+                : '<p class="muted">No recent orders.</p>';
+        })().catch(() => {});
+    </script>
+</body>
+</html>

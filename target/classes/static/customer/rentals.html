@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rentals - JuiceBiz</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <span>JuiceBiz</span>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="rentals.html">Rentals</a>
+            <a href="my-orders.html">My Orders</a>
+            <a href="/login.html">Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Rental products</h1>
+        <div id="products" class="grid grid-2"></div>
+        <div id="orderForm" class="card hidden">
+            <h2>Place rental order</h2>
+            <input type="hidden" id="productId">
+            <p>Product: <strong id="productName"></strong></p>
+            <label>Start date</label>
+            <input type="date" id="startDate">
+            <label>End date</label>
+            <input type="date" id="endDate">
+            <label>Quantity</label>
+            <input type="number" id="quantity" min="1">
+            <p>Available: <span id="available">-</span></p>
+            <p>Total: <span id="total">0</span> GHS</p>
+            <button type="button" class="btn btn-primary" id="submitOrder">Submit order</button>
+        </div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        let products = [];
+        document.getElementById('startDate').min = new Date().toISOString().slice(0,10);
+        async function checkAvailability() {
+            const pid = document.getElementById('productId').value;
+            const start = document.getElementById('startDate').value;
+            const end = document.getElementById('endDate').value;
+            if (!pid || !start || !end) return;
+            const r = await get(`/api/rentals/${pid}/availability?startDate=${start}&endDate=${end}`);
+            document.getElementById('available').textContent = r.available;
+            const product = products.find(p => p.id == pid);
+            if (product && start && end) {
+                const days = Math.ceil((new Date(end) - new Date(start)) / 86400000) + 1;
+                const qty = parseInt(document.getElementById('quantity').value) || 0;
+                document.getElementById('total').textContent = (Number(product.dailyRate) * qty * days).toFixed(2);
+            }
+        }
+        document.getElementById('startDate').onchange = () => { document.getElementById('endDate').min = document.getElementById('startDate').value; checkAvailability(); };
+        document.getElementById('endDate').onchange = checkAvailability;
+        document.getElementById('quantity').oninput = checkAvailability;
+        document.getElementById('submitOrder').onclick = async () => {
+            const productId = parseInt(document.getElementById('productId').value);
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const quantity = parseInt(document.getElementById('quantity').value);
+            if (!productId || !startDate || !endDate || quantity < 1) { alert('Fill all fields'); return; }
+            try {
+                await post('/api/rentals/orders', { rentalProductId: productId, startDate, endDate, quantity });
+                alert('Order placed.');
+                window.location.href = 'my-orders.html';
+            } catch (e) { alert(e.error || 'Failed'); }
+        };
+        (async () => {
+            await ensureAuth();
+            products = await get('/api/rentals');
+            document.getElementById('products').innerHTML = products.map(p => `
+                <div class="card">
+                    <h3>${p.name}</h3>
+                    <p class="muted">${p.description || ''}</p>
+                    <p>GHS ${Number(p.dailyRate).toFixed(2)} / day | Available: ${p.quantityAvailable}</p>
+                    <button type="button" class="btn btn-primary" data-id="${p.id}" data-name="${p.name}">Rent this</button>
+                </div>`).join('');
+            document.getElementById('products').querySelectorAll('button').forEach(btn => {
+                btn.onclick = () => {
+                    document.getElementById('productId').value = btn.dataset.id;
+                    document.getElementById('productName').textContent = btn.dataset.name;
+                    document.getElementById('orderForm').classList.remove('hidden');
+                    document.getElementById('quantity').value = 1;
+                    checkAvailability();
+                };
+            });
+        })().catch(() => {});
+    </script>
+</body>
+</html>

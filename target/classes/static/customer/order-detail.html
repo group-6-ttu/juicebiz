@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order details - JuiceBiz</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <a href="my-orders.html">← My Orders</a>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Order details</h1>
+        <div id="alert" class="alert hidden"></div>
+        <div id="content" class="card"></div>
+        <div id="paymentSection" class="card hidden">
+            <h3>Make payment</h3>
+            <label>Amount (GHS)</label>
+            <input type="number" id="payAmount" step="0.01" min="0.01">
+            <label>Payment method</label>
+            <select id="payMethod">
+                <option value="Cash">Cash</option>
+                <option value="Mobile Money">Mobile Money</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Card">Card</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="submitPayment">Submit payment</button>
+        </div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        const params = new URLSearchParams(location.search);
+        const type = params.get('type');
+        const id = params.get('id');
+        if (!type || !id) { document.getElementById('content').innerHTML = '<p>Invalid link.</p>'; throw 0; }
+        const orderType = type === 'juice' ? 'JUICE' : type === 'rental' ? 'RENTAL' : 'SERVICE';
+        function showAlert(msg, isError) {
+            const el = document.getElementById('alert');
+            el.textContent = msg;
+            el.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            el.classList.remove('hidden');
+        }
+        async function load() {
+            let order, balance, canPay;
+            if (type === 'juice') {
+                order = await get(`/api/juices/orders/${id}`);
+                balance = Number(order.totalAmount) - Number(order.amountPaid);
+                canPay = order.status !== 'CANCELLED' && order.status !== 'DELIVERED' && balance > 0;
+                document.getElementById('content').innerHTML = `
+                    <p><strong>Order #</strong> ${order.orderNumber} | <strong>Delivery</strong> ${order.deliveryDate} | <strong>Status</strong> ${order.status}</p>
+                    <p>Total: GHS ${Number(order.totalAmount).toFixed(2)} | Paid: GHS ${Number(order.amountPaid).toFixed(2)} | Balance: GHS ${balance.toFixed(2)}</p>
+                    <table><tr><th>Flavor</th><th>Container</th><th>Qty</th><th>Unit price</th><th>Subtotal</th></tr>
+                    ${(order.items || []).map(i => `<tr><td>${i.juiceFlavor ? i.juiceFlavor.name : '-'}</td><td>${i.containerType ? i.containerType.name : '-'}</td><td>${i.quantity}</td><td>GHS ${Number(i.unitPrice).toFixed(2)}</td><td>GHS ${Number(i.subtotal).toFixed(2)}</td></tr>`).join('')}
+                    </table>`;
+            } else if (type === 'rental') {
+                order = await get(`/api/rentals/orders/${id}`);
+                const totalDue = Number(order.totalAmount) + Number(order.penaltyAmount || 0);
+                balance = totalDue - Number(order.amountPaid);
+                canPay = order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && balance > 0;
+                document.getElementById('content').innerHTML = `
+                    <p><strong>Order #</strong> ${order.orderNumber} | <strong>Product</strong> ${order.rentalProduct ? order.rentalProduct.name : '-'} | ${order.startDate} to ${order.endDate}</p>
+                    <p>Total: GHS ${Number(order.totalAmount).toFixed(2)} | Penalty: GHS ${Number(order.penaltyAmount || 0).toFixed(2)} | Paid: GHS ${Number(order.amountPaid).toFixed(2)} | Balance: GHS ${balance.toFixed(2)}</p>
+                    <p><strong>Status</strong> ${order.status}</p>`;
+            } else {
+                order = await get(`/api/services/bookings/${id}`);
+                balance = Number(order.totalAmount) - Number(order.amountPaid);
+                canPay = order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && balance > 0;
+                document.getElementById('content').innerHTML = `
+                    <p><strong>Booking #</strong> ${order.bookingNumber} | <strong>Service</strong> ${order.service ? order.service.name : '-'} | Event: ${order.eventDate}</p>
+                    <p>Total: GHS ${Number(order.totalAmount).toFixed(2)} | Paid: GHS ${Number(order.amountPaid).toFixed(2)} | Balance: GHS ${balance.toFixed(2)}</p>
+                    <p><strong>Status</strong> ${order.status}</p>`;
+            }
+            document.getElementById('paymentSection').classList.toggle('hidden', !canPay);
+            if (canPay) document.getElementById('payAmount').placeholder = balance.toFixed(2);
+        }
+        document.getElementById('submitPayment').onclick = async () => {
+            const amount = parseFloat(document.getElementById('payAmount').value);
+            if (!amount || amount <= 0) { showAlert('Enter a valid amount', true); return; }
+            try {
+                await post('/api/payments', { orderType, orderId: parseInt(id), amount, paymentMethod: document.getElementById('payMethod').value });
+                showAlert('Payment recorded.', false);
+                load();
+            } catch (e) { showAlert(e.error || 'Payment failed', true); }
+        };
+        (async () => { await ensureAuth(); await load(); })().catch(() => {});
+    </script>
+</body>
+</html>

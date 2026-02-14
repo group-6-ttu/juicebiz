@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service bookings - Admin</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="service-bookings.html">Service bookings</a>
+            <a href="/login.html">Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Service bookings</h1>
+        <div id="list" class="card"></div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        async function load() {
+            const list = await get('/api/admin/service-bookings');
+            document.getElementById('list').innerHTML = '<table><tr><th>Booking #</th><th>Customer</th><th>Service</th><th>Event date</th><th>Total</th><th>Status</th><th>Action</th></tr>' + list.map(b => `
+                <tr><td>${b.bookingNumber}</td><td>${b.customer ? b.customer.fullName : '-'}</td><td>${b.service ? b.service.name : '-'}</td><td>${b.eventDate}</td><td>GHS ${Number(b.totalAmount).toFixed(2)}</td><td>${b.status}</td>
+                <td><select onchange="updateStatus(${b.id}, this.value)"><option value="">Update</option><option value="CONFIRMED">CONFIRMED</option><option value="COMPLETED">COMPLETED</option></select></td></tr>`).join('') + '</table>';
+        }
+        async function updateStatus(id, status) {
+            if (!status) return;
+            try { await put(`/api/admin/service-bookings/${id}/status`, { status }); load(); } catch (e) { alert(e.error || 'Failed'); }
+        }
+        (async () => { await ensureAdmin(); await load(); })().catch(() => {});
+    </script>
+</body>
+</html>

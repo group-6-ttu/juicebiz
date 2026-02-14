@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catalog - Admin</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="catalog.html">Catalog</a>
+            <a href="/login.html">Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Catalog management</h1>
+        <div class="card">
+            <h2>Juice flavors</h2>
+            <button type="button" class="btn btn-primary" onclick="addFlavor()">Add flavor</button>
+            <div id="flavors"></div>
+        </div>
+        <div class="card">
+            <h2>Container types</h2>
+            <button type="button" class="btn btn-primary" onclick="addContainer()">Add container</button>
+            <div id="containers"></div>
+        </div>
+        <div class="card">
+            <h2>Rental products</h2>
+            <button type="button" class="btn btn-primary" onclick="addRental()">Add product</button>
+            <div id="rentals"></div>
+        </div>
+        <div class="card">
+            <h2>Services</h2>
+            <button type="button" class="btn btn-primary" onclick="addService()">Add service</button>
+            <div id="services"></div>
+        </div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        async function load() {
+            const [flavors, containers, rentals, services] = await Promise.all([
+                get('/api/admin/juices/flavors'),
+                get('/api/admin/juices/containers'),
+                get('/api/admin/rentals'),
+                get('/api/admin/services')
+            ]);
+            document.getElementById('flavors').innerHTML = flavors.length ? '<table><tr><th>Name</th><th>Active</th><th></th></tr>' + flavors.map(f => `<tr><td>${f.name}</td><td>${f.isActive}</td><td><button class="btn btn-secondary" onclick="editFlavor(${f.id}, '${f.name}', '${(f.description||'').replace(/'/g,"\\'")}', ${f.isActive})">Edit</button></td></tr>`).join('') + '</table>' : '<p class="muted">None.</p>';
+            document.getElementById('containers').innerHTML = containers.length ? '<table><tr><th>Name</th><th>Capacity (ml)</th><th>Price</th><th>Active</th><th></th></tr>' + containers.map(c => `<tr><td>${c.name}</td><td>${c.capacityMl}</td><td>GHS ${c.price}</td><td>${c.isActive}</td><td><button class="btn btn-secondary" onclick="editContainer(${c.id})">Edit</button></td></tr>`).join('') + '</table>' : '<p class="muted">None.</p>';
+            document.getElementById('rentals').innerHTML = rentals.length ? '<table><tr><th>Name</th><th>Daily rate</th><th>Total / Available</th><th></th></tr>' + rentals.map(r => `<tr><td>${r.name}</td><td>GHS ${r.dailyRate}</td><td>${r.quantityTotal} / ${r.quantityAvailable}</td><td><button class="btn btn-secondary" onclick="editRental(${r.id})">Edit</button></td></tr>`).join('') + '</table>' : '<p class="muted">None.</p>';
+            document.getElementById('services').innerHTML = services.length ? '<table><tr><th>Name</th><th>Base price</th><th>Active</th><th></th></tr>' + services.map(s => `<tr><td>${s.name}</td><td>GHS ${s.basePrice}</td><td>${s.isActive}</td><td><button class="btn btn-secondary" onclick="editService(${s.id})">Edit</button> <a href="service-calendar.html?id=${s.id}">Calendar</a></td></tr>`).join('') + '</table>' : '<p class="muted">None.</p>';
+        }
+        function addFlavor() {
+            const name = prompt('Flavor name');
+            if (!name) return;
+            post('/api/admin/juices/flavors', { name, isActive: true }).then(load);
+        }
+        function editFlavor(id, name, desc, isActive) {
+            const n = prompt('Name', name);
+            if (n === null) return;
+            put(`/api/admin/juices/flavors/${id}`, { name: n, description: desc, isActive }).then(load);
+        }
+        function addContainer() {
+            const name = prompt('Container name');
+            const capacity = prompt('Capacity (ml)');
+            const price = prompt('Price (GHS)');
+            if (!name || !capacity || !price) return;
+            post('/api/admin/juices/containers', { name, capacityMl: +capacity, price: +price, isActive: true }).then(load);
+        }
+        function editContainer(id) { alert('Use API or add simple form'); load(); }
+        function addRental() {
+            const name = prompt('Product name');
+            const dailyRate = prompt('Daily rate (GHS)');
+            const qty = prompt('Total quantity');
+            if (!name || !dailyRate || !qty) return;
+            post('/api/admin/rentals', { name, dailyRate: +dailyRate, quantityTotal: +qty, isActive: true }).then(load);
+        }
+        function editRental(id) { load(); }
+        function addService() {
+            const name = prompt('Service name');
+            const basePrice = prompt('Base price (GHS)');
+            if (!name || !basePrice) return;
+            post('/api/admin/services', { name, basePrice: +basePrice, isActive: true }).then(load);
+        }
+        function editService(id) { load(); }
+        (async () => { await ensureAdmin(); await load(); })().catch(() => {});
+    </script>
+</body>
+</html>

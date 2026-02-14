@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Services - JuiceBiz</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <span>JuiceBiz</span>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="services.html">Services</a>
+            <a href="my-orders.html">My Orders</a>
+            <a href="/login.html">Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Services</h1>
+        <div id="services" class="grid grid-2"></div>
+        <div id="bookingForm" class="card hidden">
+            <h2>Book service</h2>
+            <input type="hidden" id="serviceId">
+            <p>Service: <strong id="serviceName"></strong> - GHS <span id="servicePrice"></span></p>
+            <label>Available dates (select one)</label>
+            <select id="eventDate"></select>
+            <label>Location / Address</label>
+            <input type="text" id="locationAddress" placeholder="Event address">
+            <label>Special requests</label>
+            <textarea id="specialRequests"></textarea>
+            <button type="button" class="btn btn-primary" id="submitBooking">Submit booking</button>
+        </div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        let services = [], datesMap = {};
+        document.getElementById('submitBooking').onclick = async () => {
+            const serviceId = parseInt(document.getElementById('serviceId').value);
+            const eventDate = document.getElementById('eventDate').value;
+            const calendarId = datesMap[eventDate];
+            if (!eventDate) { alert('Select a date'); return; }
+            try {
+                await post('/api/services/bookings', {
+                    serviceId,
+                    eventDate,
+                    serviceCalendarId: calendarId || null,
+                    locationAddress: document.getElementById('locationAddress').value,
+                    specialRequests: document.getElementById('specialRequests').value
+                });
+                alert('Booking placed.');
+                window.location.href = 'my-orders.html';
+            } catch (e) { alert(e.error || 'Failed'); }
+        };
+        (async () => {
+            await ensureAuth();
+            services = await get('/api/services');
+            document.getElementById('services').innerHTML = services.map(s => `
+                <div class="card">
+                    <h3>${s.name}</h3>
+                    <p class="muted">${s.description || ''}</p>
+                    <p>GHS ${Number(s.basePrice).toFixed(2)}</p>
+                    <button type="button" class="btn btn-primary" data-id="${s.id}" data-name="${s.name}" data-price="${s.basePrice}">Book</button>
+                </div>`).join('');
+            document.getElementById('services').querySelectorAll('button').forEach(btn => {
+                btn.onclick = async () => {
+                    const id = btn.dataset.id;
+                    document.getElementById('serviceId').value = id;
+                    document.getElementById('serviceName').textContent = btn.dataset.name;
+                    document.getElementById('servicePrice').textContent = btn.dataset.price;
+                    const dates = await get(`/api/services/${id}/available-dates`);
+                    datesMap = {};
+                    const opts = dates.map(d => {
+                        datesMap[d.availableDate] = d.id;
+                        return `<option value="${d.availableDate}">${d.availableDate}</option>`;
+                    }).join('');
+                    document.getElementById('eventDate').innerHTML = '<option value="">Select date</option>' + opts;
+                    document.getElementById('bookingForm').classList.remove('hidden');
+                };
+            });
+        })().catch(() => {});
+    </script>
+</body>
+</html>

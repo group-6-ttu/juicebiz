@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Orders - JuiceBiz</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <span>JuiceBiz</span>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="place-juice-order.html">Juice Order</a>
+            <a href="rentals.html">Rentals</a>
+            <a href="services.html">Services</a>
+            <a href="my-orders.html">My Orders</a>
+            <a href="payments.html">Payments</a>
+            <a href="/login.html">Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>My Orders</h1>
+        <div id="alert" class="alert hidden"></div>
+        <ul style="list-style:none; padding:0;">
+            <li><a href="#juice" class="btn btn-primary">Juice orders</a></li>
+            <li><a href="#rental" class="btn btn-secondary">Rental orders</a></li>
+            <li><a href="#service" class="btn btn-secondary">Service bookings</a></li>
+        </ul>
+        <div id="juice" class="card">
+            <h2>Juice orders</h2>
+            <div id="juiceList"></div>
+        </div>
+        <div id="rental" class="card">
+            <h2>Rental orders</h2>
+            <div id="rentalList"></div>
+        </div>
+        <div id="service" class="card">
+            <h2>Service bookings</h2>
+            <div id="serviceList"></div>
+        </div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        function showAlert(msg, isError) {
+            const el = document.getElementById('alert');
+            el.textContent = msg;
+            el.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            el.classList.remove('hidden');
+        }
+        function statusClass(s) { return (s || '').toLowerCase().replace('_',''); }
+        async function load() {
+            const [juice, rental, service] = await Promise.all([
+                get('/api/juices/orders'),
+                get('/api/rentals/orders'),
+                get('/api/services/bookings')
+            ]);
+            document.getElementById('juiceList').innerHTML = juice.length
+                ? '<table><tr><th>Order #</th><th>Delivery</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>' + juice.map(o => `
+                    <tr><td>${o.orderNumber}</td><td>${o.deliveryDate}</td><td>GHS ${Number(o.totalAmount).toFixed(2)}</td><td>GHS ${Number(o.amountPaid).toFixed(2)}</td>
+                    <td><span class="badge badge-${statusClass(o.status)}">${o.status}</span></td>
+                    <td><a href="order-detail.html?type=juice&id=${o.id}">View</a> ${(o.status === 'PENDING' || o.status === 'PARTIAL_PAID') ? `<a href="#" onclick="cancelJuice(${o.id})">Cancel</a>` : ''}</td></tr>`).join('') + '</table>'
+                : '<p class="muted">No juice orders.</p>';
+            document.getElementById('rentalList').innerHTML = rental.length
+                ? '<table><tr><th>Order #</th><th>Product</th><th>Dates</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>' + rental.map(o => `
+                    <tr><td>${o.orderNumber}</td><td>${o.rentalProduct ? o.rentalProduct.name : '-'}</td><td>${o.startDate} to ${o.endDate}</td><td>GHS ${Number(o.totalAmount).toFixed(2)}</td><td>GHS ${Number(o.amountPaid).toFixed(2)}</td>
+                    <td><span class="badge badge-${statusClass(o.status)}">${o.status}</span></td>
+                    <td><a href="order-detail.html?type=rental&id=${o.id}">View</a> ${(o.status === 'PENDING' || o.status === 'CONFIRMED') ? `<a href="#" onclick="cancelRental(${o.id})">Cancel</a>` : ''}</td></tr>`).join('') + '</table>'
+                : '<p class="muted">No rental orders.</p>';
+            document.getElementById('serviceList').innerHTML = service.length
+                ? '<table><tr><th>Booking #</th><th>Service</th><th>Event date</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>' + service.map(b => `
+                    <tr><td>${b.bookingNumber}</td><td>${b.service ? b.service.name : '-'}</td><td>${b.eventDate}</td><td>GHS ${Number(b.totalAmount).toFixed(2)}</td><td>GHS ${Number(b.amountPaid).toFixed(2)}</td>
+                    <td><span class="badge badge-${statusClass(b.status)}">${b.status}</span></td>
+                    <td><a href="order-detail.html?type=service&id=${b.id}">View</a> ${(b.status === 'PENDING' || b.status === 'CONFIRMED') ? `<a href="#" onclick="cancelService(${b.id})">Cancel</a>` : ''}</td></tr>`).join('') + '</table>'
+                : '<p class="muted">No service bookings.</p>';
+        }
+        async function cancelJuice(id) {
+            if (!confirm('Cancel this juice order?')) return;
+            try { await put(`/api/juices/orders/${id}/cancel`, {}); load(); showAlert('Order cancelled.', false); } catch (e) { showAlert(e.error || 'Failed', true); }
+        }
+        async function cancelRental(id) {
+            if (!confirm('Cancel this rental order?')) return;
+            try { await put(`/api/rentals/orders/${id}/cancel`, {}); load(); showAlert('Order cancelled.', false); } catch (e) { showAlert(e.error || 'Failed', true); }
+        }
+        async function cancelService(id) {
+            if (!confirm('Cancel this booking?')) return;
+            try { await put(`/api/services/bookings/${id}/cancel`, {}); load(); showAlert('Booking cancelled.', false); } catch (e) { showAlert(e.error || 'Failed', true); }
+        }
+        (async () => { await ensureAuth(); await load(); })().catch(() => {});
+    </script>
+</body>
+</html>
