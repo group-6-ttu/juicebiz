@@ -4,6 +4,11 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/**
+ * A single payment record. Stored in "payments" table.
+ * Links to an order via orderType (e.g. JUICE) and orderId. We only use JUICE in this project.
+ * When a payment is recorded, PaymentService also updates the order's amount_paid and may set status to PARTIAL_PAID.
+ */
 @Entity
 @Table(name = "payments")
 public class Payment {

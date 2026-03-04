@@ -206,7 +206,29 @@ spring.datasource.password=YOUR_MYSQL_PASSWORD
 
 ---
 
-## 5. Run the application
+## 5. Email notifications (optional)
+
+The app can send notification emails (welcome, order created, payment received, order status). Emails are **disabled by default**. To enable them with **Gmail** (no domain or paid service needed):
+
+1. Use a **Gmail account** and turn on **2-Step Verification**:
+   - Go to [Google Account](https://myaccount.google.com) → **Security** → **2-Step Verification** and turn it on.
+
+2. Create an **App Password**:
+   - In the same Security page, under **2-Step Verification**, click **App passwords**.
+   - Select app: **Mail**, device: **Other** (e.g. “JuiceBiz”), then **Generate**.
+   - Copy the **16-character password** (spaces can be included or removed).
+
+3. In `src/main/resources/application.properties` set:
+   - `juicebiz.mail.enabled=true`
+   - `juicebiz.mail.from=yourname@gmail.com` (the Gmail address that will send)
+   - `spring.mail.username=yourname@gmail.com`
+   - `spring.mail.password=xxxx xxxx xxxx xxxx` (the 16-character app password)
+
+The app sends from this Gmail to customers and admins as in the notification plan. If you leave `juicebiz.mail.enabled=false` or leave username/password blank, the app runs normally and no emails are sent.
+
+---
+
+## 6. Run the application
 
 Open a terminal in the **project root** (the folder that contains `pom.xml`).
 
@@ -234,7 +256,7 @@ the app is running.
 
 ---
 
-## 6. Open the app in the browser
+## 7. Open the app in the browser
 
 1. Go to: **http://localhost:8080**
 2. You’ll be redirected to login.

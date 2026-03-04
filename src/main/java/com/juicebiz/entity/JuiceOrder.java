@@ -7,6 +7,14 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * One juice order placed by a customer. Stored in "juice_orders" table.
+ * - orderNumber: human-readable id (e.g. JO-00001) shown to customer and in emails.
+ * - totalAmount: sum of all line subtotals (computed when order is created).
+ * - amountPaid: increases each time the customer makes a payment; when it reaches 50%+, status can become PARTIAL_PAID.
+ * - status: lifecycle is PENDING → PARTIAL_PAID → IN_PRODUCTION → READY → DELIVERED (or CANCELLED).
+ * - items: line items (flavor + container + quantity); cascade = ALL so saving the order saves/updates items.
+ */
 @Entity
 @Table(name = "juice_orders")
 public class JuiceOrder {

@@ -2,6 +2,11 @@ package com.juicebiz.entity;
 
 import jakarta.persistence.*;
 
+/**
+ * A juice flavor (e.g. Mango, Orange). Stored in "juice_flavors" table.
+ * Customers pick one flavor per order line. Only flavors with isActive = true are shown in the shop.
+ * Admin can add/edit/deactivate flavors via AdminJuiceController.
+ */
 @Entity
 @Table(name = "juice_flavors")
 public class JuiceFlavor {

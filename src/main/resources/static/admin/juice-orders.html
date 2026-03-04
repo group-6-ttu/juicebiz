@@ -9,24 +9,90 @@
 <body>
     <nav>
         <div class="container">
-            <a href="dashboard.html">Dashboard</a>
-            <a href="juice-orders.html">Juice orders</a>
-            <a href="catalog.html">Catalog</a>
-            <a href="/login.html">Logout</a>
+            <a href="dashboard.html" class="nav-brand">JuiceBiz Admin</a>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="juice-orders.html" class="active">Juice orders</a>
+                <a href="catalog.html">Catalog</a>
+                <a href="payments.html">Payments</a>
+                <a href="admins.html">Admins</a>
+                <a href="#" id="navLogout">Logout</a>
+            </div>
         </div>
     </nav>
     <div class="container">
         <h1>Juice orders</h1>
-        <div id="list" class="card"></div>
+
+        <h2>Current orders</h2>
+        <p class="muted">Orders still in progress. Update status or move to delivered when done.</p>
+        <div id="currentList" class="card"></div>
+
+        <h2 class="mt-1">Archives</h2>
+        <p class="muted">Delivered and cancelled orders.</p>
+        <button type="button" class="btn btn-secondary" id="toggleArchives" aria-expanded="false">Show archived orders (<span id="archivedCount">0</span>)</button>
+        <div id="archivedList" class="card hidden mt-1"></div>
     </div>
     <script src="../js/api.js"></script>
     <script>
+        const ARCHIVED_STATUSES = ['DELIVERED', 'CANCELLED'];
+
+        function isArchived(order) {
+            return ARCHIVED_STATUSES.includes(order.status);
+        }
+
+        function actionCell(o, showActions) {
+            if (!showActions) return '<td>—</td>';
+            if (o.status === 'PENDING') {
+                return '<td class="muted">Min. 50% payment required to start</td>';
+            }
+            const total = Number(o.totalAmount);
+            const paid = Number(o.amountPaid);
+            const fullyPaid = total > 0 && paid >= total;
+            const options = [];
+            if (o.status === 'PARTIAL_PAID' || o.status === 'PENDING') {
+                options.push('<option value="IN_PRODUCTION">IN_PRODUCTION</option>', '<option value="READY">READY</option>');
+                if (fullyPaid) options.push('<option value="DELIVERED">DELIVERED</option>');
+            }
+            if (o.status === 'IN_PRODUCTION') {
+                options.push('<option value="READY">READY</option>');
+                if (fullyPaid) options.push('<option value="DELIVERED">DELIVERED</option>');
+            }
+            if (o.status === 'READY' && fullyPaid) {
+                options.push('<option value="DELIVERED">DELIVERED</option>');
+            }
+            if (options.length === 0) return '<td>—</td>';
+            return `<td><select onchange="updateStatus(${o.id}, this.value)"><option value="">Update status</option>${options.join('')}</select></td>`;
+        }
+
+        function rowHtml(o, showActions) {
+            const action = actionCell(o, showActions);
+            return `<tr><td>${o.orderNumber}</td><td>${o.customerName || '-'}</td><td>${o.deliveryDate}</td><td>GHS ${Number(o.totalAmount).toFixed(2)}</td><td>GHS ${Number(o.amountPaid).toFixed(2)}</td><td><span class="badge badge-${(o.status || '').toLowerCase()}">${o.status}</span></td>${action}</tr>`;
+        }
+
         async function load() {
             const orders = await get('/api/admin/juice-orders');
-            document.getElementById('list').innerHTML = '<table><tr><th>Order #</th><th>Customer</th><th>Delivery</th><th>Total</th><th>Paid</th><th>Status</th><th>Action</th></tr>' + orders.map(o => `
-                <tr><td>${o.orderNumber}</td><td>${o.customer ? o.customer.fullName : '-'}</td><td>${o.deliveryDate}</td><td>GHS ${Number(o.totalAmount).toFixed(2)}</td><td>GHS ${Number(o.amountPaid).toFixed(2)}</td><td>${o.status}</td>
-                <td><select onchange="updateStatus(${o.id}, this.value)"><option value="">Update status</option><option value="PARTIAL_PAID">PARTIAL_PAID</option><option value="IN_PRODUCTION">IN_PRODUCTION</option><option value="READY">READY</option><option value="DELIVERED">DELIVERED</option></select></td></tr>`).join('') + '</table>';
+            const current = orders.filter(o => !isArchived(o));
+            const archived = orders.filter(isArchived);
+
+            const tableHead = '<table><tr><th>Order #</th><th>Customer</th><th>Delivery</th><th>Total</th><th>Paid</th><th>Status</th><th>Action</th></tr>';
+            document.getElementById('currentList').innerHTML = current.length
+                ? tableHead + current.map(o => rowHtml(o, true)).join('') + '</table>'
+                : '<p class="muted">No current orders. New orders will appear here.</p>';
+
+            document.getElementById('archivedCount').textContent = archived.length;
+            document.getElementById('archivedList').innerHTML = archived.length
+                ? tableHead + archived.map(o => rowHtml(o, false)).join('') + '</table>'
+                : '<p class="muted">No archived orders yet.</p>';
         }
+
+        document.getElementById('toggleArchives').onclick = function() {
+            const list = document.getElementById('archivedList');
+            const expanded = list.classList.toggle('hidden');
+            this.setAttribute('aria-expanded', !expanded);
+            this.textContent = (expanded ? 'Show' : 'Hide') + ' archived orders (' + document.getElementById('archivedCount').textContent + ')';
+        };
+
+        document.getElementById('navLogout').onclick = async (e) => { e.preventDefault(); await get('/api/auth/logout'); window.location.href = '/login.html'; };
         async function updateStatus(id, status) {
             if (!status) return;
             try { await put(`/api/admin/juice-orders/${id}/status`, { status }); load(); } catch (e) { alert(e.error || 'Failed'); }

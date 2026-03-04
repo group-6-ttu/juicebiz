@@ -9,9 +9,15 @@
 <body>
     <nav>
         <div class="container">
-            <a href="dashboard.html">Dashboard</a>
-            <a href="payments.html">Payments</a>
-            <a href="/login.html">Logout</a>
+            <a href="dashboard.html" class="nav-brand">JuiceBiz Admin</a>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="juice-orders.html">Juice orders</a>
+                <a href="catalog.html">Catalog</a>
+                <a href="payments.html" class="active">Payments</a>
+                <a href="admins.html">Admins</a>
+                <a href="#" id="logout">Logout</a>
+            </div>
         </div>
     </nav>
     <div class="container">
@@ -20,6 +26,7 @@
     </div>
     <script src="../js/api.js"></script>
     <script>
+        document.getElementById('logout').onclick = async (e) => { e.preventDefault(); await get('/api/auth/logout'); window.location.href = '/login.html'; };
         (async () => {
             await ensureAdmin();
             const payments = await get('/api/admin/payments');

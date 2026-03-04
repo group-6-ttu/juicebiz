@@ -1,7 +1,7 @@
 package com.juicebiz.controller.admin;
 
-import com.juicebiz.entity.*;
-import com.juicebiz.repository.*;
+import com.juicebiz.repository.JuiceOrderRepository;
+import com.juicebiz.repository.PaymentRepository;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,27 +14,25 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Admin reports: sales (total revenue in date range) and order counts by status (PENDING, DELIVERED, etc.).
+ */
 @RestController
 @RequestMapping("/api/admin/reports")
 public class AdminReportsController {
 
     private final JuiceOrderRepository juiceOrderRepository;
-    private final RentalOrderRepository rentalOrderRepository;
-    private final ServiceBookingRepository serviceBookingRepository;
     private final PaymentRepository paymentRepository;
 
-    public AdminReportsController(JuiceOrderRepository juiceOrderRepository, RentalOrderRepository rentalOrderRepository,
-                                  ServiceBookingRepository serviceBookingRepository, PaymentRepository paymentRepository) {
+    public AdminReportsController(JuiceOrderRepository juiceOrderRepository, PaymentRepository paymentRepository) {
         this.juiceOrderRepository = juiceOrderRepository;
-        this.rentalOrderRepository = rentalOrderRepository;
-        this.serviceBookingRepository = serviceBookingRepository;
         this.paymentRepository = paymentRepository;
     }
 
+    /** Total revenue (sum of all payments) between start and end date. */
     @GetMapping("/sales")
     public ResponseEntity<Map<String, Object>> salesReport(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
@@ -50,12 +48,13 @@ public class AdminReportsController {
         return ResponseEntity.ok(report);
     }
 
+    /** Count of juice orders grouped by status (e.g. PENDING: 5, DELIVERED: 10). */
     @GetMapping("/order-status")
     public ResponseEntity<Map<String, Object>> orderStatusReport() {
+        Map<String, Long> juiceByStatus = juiceOrderRepository.findAllByOrderByCreatedAtDesc().stream()
+                .collect(Collectors.groupingBy(o -> o.getStatus().name(), Collectors.counting()));
         Map<String, Object> report = new HashMap<>();
-        report.put("juiceOrders", juiceOrderRepository.findAllByOrderByCreatedAtDesc().stream().collect(Collectors.groupingBy(o -> o.getStatus().name(), Collectors.counting())));
-        report.put("rentalOrders", rentalOrderRepository.findAllByOrderByCreatedAtDesc().stream().collect(Collectors.groupingBy(o -> o.getStatus().name(), Collectors.counting())));
-        report.put("serviceBookings", serviceBookingRepository.findAllByOrderByCreatedAtDesc().stream().collect(Collectors.groupingBy(b -> b.getStatus().name(), Collectors.counting())));
+        report.put("juiceOrders", juiceByStatus);
         return ResponseEntity.ok(report);
     }
 }

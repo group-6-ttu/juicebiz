@@ -9,37 +9,52 @@
 <body>
     <nav>
         <div class="container">
-            <span>JuiceBiz</span>
-            <a href="dashboard.html">Dashboard</a>
-            <a href="place-juice-order.html">Juice Order</a>
-            <a href="rentals.html">Rentals</a>
-            <a href="services.html">Services</a>
-            <a href="my-orders.html">My Orders</a>
-            <a href="payments.html">Payments</a>
-            <a href="/login.html">Logout</a>
+            <a href="dashboard.html" class="nav-brand">JuiceBiz</a>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="../shop.html">Shop</a>
+                <a href="my-orders.html" class="active">My orders</a>
+                <a href="payments.html">Payments</a>
+                <a href="#" id="logout">Logout</a>
+            </div>
         </div>
     </nav>
     <div class="container">
-        <h1>My Orders</h1>
+        <h1>My juice orders</h1>
         <div id="alert" class="alert hidden"></div>
-        <ul style="list-style:none; padding:0;">
-            <li><a href="#juice" class="btn btn-primary">Juice orders</a></li>
-            <li><a href="#rental" class="btn btn-secondary">Rental orders</a></li>
-            <li><a href="#service" class="btn btn-secondary">Service bookings</a></li>
-        </ul>
-        <div id="juice" class="card">
-            <h2>Juice orders</h2>
+        <div class="card">
             <div id="juiceList"></div>
         </div>
-        <div id="rental" class="card">
-            <h2>Rental orders</h2>
-            <div id="rentalList"></div>
-        </div>
-        <div id="service" class="card">
-            <h2>Service bookings</h2>
-            <div id="serviceList"></div>
+    </div>
+
+    <!-- Payment modal -->
+    <div class="modal-overlay" id="paymentModal" aria-hidden="true">
+        <div class="modal" role="dialog" aria-labelledby="paymentModalTitle">
+            <div class="modal-header">
+                <h2 class="modal-title" id="paymentModalTitle">Make payment</h2>
+                <button type="button" class="modal-close" id="paymentModalClose" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="muted" id="paymentModalOrderInfo"></p>
+                <p><strong>Balance due: </strong><span id="paymentModalBalance">0</span> GHS</p>
+                <p class="muted" style="margin-bottom: 0.75rem;">At least 50% payment is required before we can start work on your order.</p>
+                <label for="paymentModalAmount">Amount (GHS)</label>
+                <input type="number" id="paymentModalAmount" step="0.01" min="0.01" placeholder="0.00">
+                <label for="paymentModalMethod">Payment method</label>
+                <select id="paymentModalMethod">
+                    <option value="Cash">Cash</option>
+                    <option value="Mobile Money">Mobile Money</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Card">Card</option>
+                </select>
+                <div id="paymentModalError" class="alert alert-error hidden mt-1"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="paymentModalSubmit" style="width:100%;">Submit payment</button>
+            </div>
         </div>
     </div>
+
     <script src="../js/api.js"></script>
     <script>
         function showAlert(msg, isError) {
@@ -49,43 +64,80 @@
             el.classList.remove('hidden');
         }
         function statusClass(s) { return (s || '').toLowerCase().replace('_',''); }
-        async function load() {
-            const [juice, rental, service] = await Promise.all([
-                get('/api/juices/orders'),
-                get('/api/rentals/orders'),
-                get('/api/services/bookings')
-            ]);
-            document.getElementById('juiceList').innerHTML = juice.length
-                ? '<table><tr><th>Order #</th><th>Delivery</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>' + juice.map(o => `
-                    <tr><td>${o.orderNumber}</td><td>${o.deliveryDate}</td><td>GHS ${Number(o.totalAmount).toFixed(2)}</td><td>GHS ${Number(o.amountPaid).toFixed(2)}</td>
-                    <td><span class="badge badge-${statusClass(o.status)}">${o.status}</span></td>
-                    <td><a href="order-detail.html?type=juice&id=${o.id}">View</a> ${(o.status === 'PENDING' || o.status === 'PARTIAL_PAID') ? `<a href="#" onclick="cancelJuice(${o.id})">Cancel</a>` : ''}</td></tr>`).join('') + '</table>'
-                : '<p class="muted">No juice orders.</p>';
-            document.getElementById('rentalList').innerHTML = rental.length
-                ? '<table><tr><th>Order #</th><th>Product</th><th>Dates</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>' + rental.map(o => `
-                    <tr><td>${o.orderNumber}</td><td>${o.rentalProduct ? o.rentalProduct.name : '-'}</td><td>${o.startDate} to ${o.endDate}</td><td>GHS ${Number(o.totalAmount).toFixed(2)}</td><td>GHS ${Number(o.amountPaid).toFixed(2)}</td>
-                    <td><span class="badge badge-${statusClass(o.status)}">${o.status}</span></td>
-                    <td><a href="order-detail.html?type=rental&id=${o.id}">View</a> ${(o.status === 'PENDING' || o.status === 'CONFIRMED') ? `<a href="#" onclick="cancelRental(${o.id})">Cancel</a>` : ''}</td></tr>`).join('') + '</table>'
-                : '<p class="muted">No rental orders.</p>';
-            document.getElementById('serviceList').innerHTML = service.length
-                ? '<table><tr><th>Booking #</th><th>Service</th><th>Event date</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>' + service.map(b => `
-                    <tr><td>${b.bookingNumber}</td><td>${b.service ? b.service.name : '-'}</td><td>${b.eventDate}</td><td>GHS ${Number(b.totalAmount).toFixed(2)}</td><td>GHS ${Number(b.amountPaid).toFixed(2)}</td>
-                    <td><span class="badge badge-${statusClass(b.status)}">${b.status}</span></td>
-                    <td><a href="order-detail.html?type=service&id=${b.id}">View</a> ${(b.status === 'PENDING' || b.status === 'CONFIRMED') ? `<a href="#" onclick="cancelService(${b.id})">Cancel</a>` : ''}</td></tr>`).join('') + '</table>'
-                : '<p class="muted">No service bookings.</p>';
+
+        let ordersData = [];
+        function canPayOrder(o) {
+            if (o.status === 'CANCELLED' || o.status === 'DELIVERED') return false;
+            return (Number(o.totalAmount) - Number(o.amountPaid)) > 0;
         }
-        async function cancelJuice(id) {
-            if (!confirm('Cancel this juice order?')) return;
+
+        let paymentModalOrderId = null;
+        function openPaymentModal(order) {
+            const balance = Number(order.totalAmount) - Number(order.amountPaid);
+            paymentModalOrderId = order.id;
+            document.getElementById('paymentModalTitle').textContent = 'Pay for Order #' + order.orderNumber;
+            document.getElementById('paymentModalOrderInfo').textContent = 'Order #' + order.orderNumber + ' — Total GHS ' + Number(order.totalAmount).toFixed(2) + ', paid GHS ' + Number(order.amountPaid).toFixed(2);
+            document.getElementById('paymentModalBalance').textContent = balance.toFixed(2);
+            document.getElementById('paymentModalAmount').value = '';
+            document.getElementById('paymentModalAmount').placeholder = balance.toFixed(2);
+            document.getElementById('paymentModalError').classList.add('hidden');
+            document.getElementById('paymentModal').classList.add('is-open');
+            document.getElementById('paymentModal').setAttribute('aria-hidden', 'false');
+        }
+        function openPaymentModalByIndex(i) {
+            const o = ordersData[parseInt(i, 10)];
+            if (o) openPaymentModal(o);
+        }
+        function closePaymentModal() {
+            paymentModalOrderId = null;
+            document.getElementById('paymentModal').classList.remove('is-open');
+            document.getElementById('paymentModal').setAttribute('aria-hidden', 'true');
+        }
+        document.getElementById('paymentModalClose').onclick = closePaymentModal;
+        document.getElementById('paymentModal').onclick = (e) => { if (e.target.id === 'paymentModal') closePaymentModal(); };
+        document.getElementById('paymentModalSubmit').onclick = async () => {
+            const amount = parseFloat(document.getElementById('paymentModalAmount').value);
+            const method = document.getElementById('paymentModalMethod').value;
+            const errEl = document.getElementById('paymentModalError');
+            if (!amount || amount <= 0) {
+                errEl.textContent = 'Enter a valid amount';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (!paymentModalOrderId) return;
+            errEl.classList.add('hidden');
+            document.getElementById('paymentModalSubmit').disabled = true;
+            try {
+                await post('/api/payments', { orderType: 'JUICE', orderId: paymentModalOrderId, amount, paymentMethod: method });
+                closePaymentModal();
+                document.getElementById('paymentModalSubmit').disabled = false;
+                load();
+                showAlert('Payment recorded.', false);
+            } catch (e) {
+                errEl.textContent = e.error || 'Payment failed';
+                errEl.classList.remove('hidden');
+                document.getElementById('paymentModalSubmit').disabled = false;
+            }
+        };
+
+        async function load() {
+            ordersData = await get('/api/juices/orders');
+            const juice = ordersData;
+            document.getElementById('juiceList').innerHTML = juice.length
+                ? '<table><tr><th>Order #</th><th>Delivery</th><th>Total</th><th>Paid</th><th>Status</th><th>Actions</th></tr>' + juice.map((o, i) => {
+                    const cancelLink = (o.status === 'PENDING' || o.status === 'PARTIAL_PAID') ? ` | <a href="#" onclick="cancelOrder(${o.id}); return false;">Cancel</a>` : '';
+                    const payLink = canPayOrder(o) ? ` | <a href="#" onclick="openPaymentModalByIndex(${i}); return false;">Pay</a>` : '';
+                    return `<tr><td>${o.orderNumber}</td><td>${o.deliveryDate}</td><td>GHS ${Number(o.totalAmount).toFixed(2)}</td><td>GHS ${Number(o.amountPaid).toFixed(2)}</td>
+                    <td><span class="badge badge-${statusClass(o.status)}">${o.status}</span></td>
+                    <td><a href="order-detail.html?id=${o.id}">View</a>${payLink}${cancelLink}</td></tr>`;
+                }).join('') + '</table>'
+                : '<p class="muted">No orders yet. <a href="../shop.html">Shop</a> to place an order.</p>';
+        }
+        async function cancelOrder(id) {
+            if (!confirm('Cancel this order?')) return;
             try { await put(`/api/juices/orders/${id}/cancel`, {}); load(); showAlert('Order cancelled.', false); } catch (e) { showAlert(e.error || 'Failed', true); }
         }
-        async function cancelRental(id) {
-            if (!confirm('Cancel this rental order?')) return;
-            try { await put(`/api/rentals/orders/${id}/cancel`, {}); load(); showAlert('Order cancelled.', false); } catch (e) { showAlert(e.error || 'Failed', true); }
-        }
-        async function cancelService(id) {
-            if (!confirm('Cancel this booking?')) return;
-            try { await put(`/api/services/bookings/${id}/cancel`, {}); load(); showAlert('Booking cancelled.', false); } catch (e) { showAlert(e.error || 'Failed', true); }
-        }
+        document.getElementById('logout').onclick = async (e) => { e.preventDefault(); await get('/api/auth/logout'); window.location.href = '/login.html'; };
         (async () => { await ensureAuth(); await load(); })().catch(() => {});
     </script>
 </body>

@@ -9,20 +9,20 @@
 <body>
     <nav>
         <div class="container">
-            <span>JuiceBiz Admin</span>
-            <div>
-                <a href="dashboard.html">Dashboard</a>
+            <a href="dashboard.html" class="nav-brand">JuiceBiz Admin</a>
+            <div class="nav-links">
+                <a href="dashboard.html" class="active">Dashboard</a>
                 <a href="juice-orders.html">Juice orders</a>
-                <a href="rental-orders.html">Rental orders</a>
-                <a href="service-bookings.html">Service bookings</a>
                 <a href="catalog.html">Catalog</a>
                 <a href="payments.html">Payments</a>
+                <a href="admins.html">Admins</a>
                 <a href="#" id="logout">Logout</a>
             </div>
         </div>
     </nav>
     <div class="container">
         <h1>Admin Dashboard</h1>
+        <!-- Summary cards: orders today, revenue today, orders with unpaid balance -->
         <div class="grid grid-3">
             <div class="card">
                 <div class="muted">Orders today</div>
@@ -36,12 +36,8 @@
                 <div class="muted">Pending payments</div>
                 <div id="pendingPayments" style="font-size:1.5rem; font-weight:600;">-</div>
             </div>
-            <div class="card">
-                <div class="muted">Active rentals</div>
-                <div id="activeRentals" style="font-size:1.5rem; font-weight:600;">-</div>
-            </div>
         </div>
-        <h2>Recent orders</h2>
+        <h2>Recent juice orders</h2>
         <div id="recent" class="card"></div>
     </div>
     <script src="../js/api.js"></script>
@@ -53,12 +49,10 @@
             document.getElementById('ordersToday').textContent = d.ordersToday ?? 0;
             document.getElementById('revenueToday').textContent = 'GHS ' + (d.revenueToday ?? 0).toFixed(2);
             document.getElementById('pendingPayments').textContent = d.pendingPaymentsCount ?? 0;
-            document.getElementById('activeRentals').textContent = d.activeRentalsCount ?? 0;
-            const juice = (d.recentJuiceOrders || []).slice(0, 4).map(o => ({ type: 'Juice', ref: o.orderNumber, status: o.status }));
-            const rental = (d.recentRentalOrders || []).slice(0, 4).map(o => ({ type: 'Rental', ref: o.orderNumber, status: o.status }));
-            const service = (d.recentServiceBookings || []).slice(0, 4).map(b => ({ type: 'Service', ref: b.bookingNumber, status: b.status }));
-            const all = [...juice, ...rental, ...service].slice(0, 10);
-            document.getElementById('recent').innerHTML = all.length ? '<table><tr><th>Type</th><th>Ref</th><th>Status</th></tr>' + all.map(r => `<tr><td>${r.type}</td><td>${r.ref}</td><td>${r.status}</td></tr>`).join('') + '</table>' : '<p class="muted">No recent orders.</p>';
+            const orders = (d.recentJuiceOrders || []).slice(0, 10);
+            document.getElementById('recent').innerHTML = orders.length
+                ? '<table><tr><th>Order #</th><th>Status</th></tr>' + orders.map(o => `<tr><td>${o.orderNumber}</td><td>${o.status}</td></tr>`).join('') + '</table>'
+                : '<p class="muted">No recent orders.</p>';
         })().catch(() => {});
     </script>
 </body>

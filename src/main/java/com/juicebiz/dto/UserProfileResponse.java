@@ -3,6 +3,7 @@ package com.juicebiz.dto;
 import com.juicebiz.entity.UserRole;
 import java.time.LocalDateTime;
 
+/** Returned by GET /api/auth/profile. Exposes user info without password. */
 public class UserProfileResponse {
     private Long id;
     private String email;

@@ -9,6 +9,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Database access for JuiceOrder. findFiltered is used by admin order list with optional status, customer name, date range.
+ */
 public interface JuiceOrderRepository extends JpaRepository<JuiceOrder, Long> {
     Optional<JuiceOrder> findByOrderNumber(String orderNumber);
     List<JuiceOrder> findByCustomerIdOrderByCreatedAtDesc(Long customerId);

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart - JuiceBiz</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <a href="shop.html" class="nav-brand">JuiceBiz</a>
+            <div class="nav-links">
+                <a href="shop.html">Shop</a>
+                <a href="cart.html" class="cart-link active">Cart <span class="cart-count" id="cartCount">0</span></a>
+                <span id="navAuth"><a href="login.html">Login</a></span>
+            </div>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Your cart</h1>
+        <p class="muted">Review your items below. Remove any you don’t want, then place order.</p>
+        <div id="cartItems" class="card"></div>
+        <p><strong>Total: </strong><span id="cartTotal">0</span> GHS</p>
+        <p class="muted"><strong>Min. payment (50%): </strong><span id="minPayment">0</span> GHS</p>
+        <a href="shop.html" class="btn btn-secondary">Continue shopping</a>
+        <button type="button" class="btn btn-primary" id="goToCheckout" disabled>Place order</button>
+    </div>
+    <script src="js/api.js"></script>
+    <script src="js/cart.js"></script>
+    <script>
+        document.getElementById('goToCheckout').onclick = () => { window.location.href = 'checkout.html'; };
+        const totalEl = document.getElementById('cartTotal');
+        const minEl = document.getElementById('minPayment');
+        function updateTotals() {
+            const t = cartTotal();
+            totalEl.textContent = t.toFixed(2);
+            minEl.textContent = (t * 0.5).toFixed(2);
+        }
+        function renderCartItems() {
+            const items = cartGet();
+            const countEl = document.getElementById('cartCount');
+            const itemsEl = document.getElementById('cartItems');
+            const checkoutBtn = document.getElementById('goToCheckout');
+            if (countEl) countEl.textContent = items.reduce((n, i) => n + i.quantity, 0);
+            if (checkoutBtn) checkoutBtn.disabled = items.length === 0;
+            if (items.length === 0) {
+                itemsEl.innerHTML = '<p class="muted">Cart is empty. <a href="shop.html">Back to shop</a>.</p>';
+            } else {
+                itemsEl.innerHTML = '<table><tr><th>Flavor</th><th>Size</th><th>Qty</th><th>Price</th><th></th></tr>' +
+                    items.map((i, idx) => `<tr><td>${i.juiceFlavorName}</td><td>${i.containerTypeName}</td><td>${i.quantity}</td><td>GHS ${(i.unitPrice * i.quantity).toFixed(2)}</td><td><button type="button" class="btn btn-secondary" onclick="cartRemove(${idx}); renderCartItems(); updateTotals();">Remove</button></td></tr>`).join('') +
+                    '</table>';
+            }
+        }
+        // Logged-in nav: Dashboard, My orders, Logout
+        fetch('/api/auth/profile', { credentials: 'include' })
+            .then(r => r.ok ? r.json() : null)
+            .then(user => {
+                if (user && user.role === 'CUSTOMER') {
+                    const auth = document.getElementById('navAuth');
+                    auth.innerHTML = '<a href="customer/dashboard.html">Dashboard</a> <a href="customer/my-orders.html">My orders</a> <a href="#" id="navLogout">Logout</a>';
+                    document.getElementById('navLogout').onclick = async (e) => { e.preventDefault(); await fetch('/api/auth/logout', { credentials: 'include' }); window.location.href = '/login.html'; };
+                }
+            })
+            .catch(() => {});
+
+        renderCartItems();
+        updateTotals();
+    </script>
+</body>
+</html>

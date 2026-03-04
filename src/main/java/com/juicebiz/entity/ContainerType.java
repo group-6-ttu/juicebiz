@@ -3,6 +3,11 @@ package com.juicebiz.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
+/**
+ * Container size and price. Stored in "container_types" table.
+ * Example: Pouch 250ml = GHS 3. Price is per unit; the chosen flavor does not change the price.
+ * Only active container types are shown in the shop.
+ */
 @Entity
 @Table(name = "container_types")
 public class ContainerType {

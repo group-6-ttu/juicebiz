@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Admin API for catalog: CRUD juice flavors and container types.
+ * Delete is soft (set isActive=false) so existing orders still reference the entity.
+ */
 @RestController
 @RequestMapping("/api/admin/juices")
 public class AdminJuiceController {

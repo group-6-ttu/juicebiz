@@ -4,9 +4,10 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
+/** Body of POST /api/payments. We only use orderType JUICE. amount is added to order's amount_paid; 50%+ can set status to PARTIAL_PAID. */
 public class PaymentRequest {
     @NotNull(message = "Order type is required")
-    private String orderType; // JUICE, RENTAL, SERVICE
+    private String orderType; // JUICE, RENTAL, SERVICE (we only use JUICE)
 
     @NotNull(message = "Order ID is required")
     private Long orderId;

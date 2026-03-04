@@ -3,6 +3,12 @@ package com.juicebiz.entity;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+/**
+ * A user who can log in. Stored in the "users" table.
+ * - role: CUSTOMER (places orders, pays) or ADMIN (manages catalog and orders). SessionFilter uses role to allow/block /api/admin/*.
+ * - password: always stored hashed with BCrypt; we never save or compare plain text.
+ * - isActive: inactive users could be excluded from login later if we add that check.
+ */
 @Entity
 @Table(name = "users")
 public class User {

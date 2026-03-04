@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/** Admin dashboard: summary (orders today, revenue today, pending payments count, recent orders). Requires ADMIN role. */
 @RestController
 @RequestMapping("/api/admin/dashboard")
 public class AdminDashboardController {

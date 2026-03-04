@@ -1,7 +1,8 @@
 package com.juicebiz.controller.admin;
 
-import com.juicebiz.entity.Payment;
+import com.juicebiz.dto.PaymentResponse;
 import com.juicebiz.repository.PaymentRepository;
+import com.juicebiz.service.PaymentService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,31 +11,25 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+/** Admin API: list all payments (with optional filters) and revenue report for a date range. */
 @RestController
 @RequestMapping("/api/admin/payments")
 public class AdminPaymentController {
 
     private final PaymentRepository paymentRepository;
+    private final PaymentService paymentService;
 
-    public AdminPaymentController(PaymentRepository paymentRepository) {
+    public AdminPaymentController(PaymentRepository paymentRepository, PaymentService paymentService) {
         this.paymentRepository = paymentRepository;
+        this.paymentService = paymentService;
     }
 
+    /** List payments; optional query params: orderType, startDate, endDate. */
     @GetMapping
-    public List<Payment> list(@RequestParam(required = false) String orderType,
-                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
-                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate) {
-        List<Payment> all = paymentRepository.findAllByOrderByPaymentDateDesc();
-        if (orderType != null && !orderType.isBlank()) {
-            all = all.stream().filter(p -> p.getOrderType().name().equalsIgnoreCase(orderType)).toList();
-        }
-        if (startDate != null) {
-            all = all.stream().filter(p -> !p.getPaymentDate().isBefore(startDate)).toList();
-        }
-        if (endDate != null) {
-            all = all.stream().filter(p -> !p.getPaymentDate().isAfter(endDate)).toList();
-        }
-        return all;
+    public List<PaymentResponse> list(@RequestParam(required = false) String orderType,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate) {
+        return paymentService.listForAdmin(orderType, startDate, endDate);
     }
 
     @GetMapping("/report")

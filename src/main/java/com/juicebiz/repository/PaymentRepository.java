@@ -8,6 +8,9 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * Database access for Payment. sumAmountBetween is used for revenue reports (admin dashboard and reports).
+ */
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Payment> findByCustomerIdOrderByPaymentDateDesc(Long customerId);
     List<Payment> findByOrderTypeAndOrderId(OrderType orderType, Long orderId);

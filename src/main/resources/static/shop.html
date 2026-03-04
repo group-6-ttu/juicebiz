@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Juice - JuiceBiz</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <a href="shop.html" class="nav-brand">JuiceBiz</a>
+            <div class="nav-links">
+                <a href="shop.html" class="active">Shop</a>
+                <a href="cart.html" class="cart-link">Cart <span class="cart-count" id="cartCount">0</span></a>
+                <span id="navAuth"><a href="login.html">Login</a></span>
+            </div>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Fresh juice</h1>
+        <p class="muted">Click a flavor to choose size and add to cart. No account needed until checkout.</p>
+
+        <div id="productGrid" class="product-grid"></div>
+
+        <div class="card mt-1" id="cartSummary" style="margin-top: 2rem;">
+            <h2 style="margin-top:0;">Your cart</h2>
+            <div id="cartItems"></div>
+            <p><strong>Total: </strong><span id="cartTotal">0</span> GHS</p>
+            <button type="button" class="btn btn-primary" id="goToCheckout" disabled>Place order</button>
+        </div>
+    </div>
+
+    <!-- Add to cart modal -->
+    <div class="modal-overlay" id="addToCartModal" aria-hidden="true">
+        <div class="modal" role="dialog" aria-labelledby="modalTitle">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTitle">Add to cart</h2>
+                <button type="button" class="modal-close" id="modalClose" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="muted" id="modalFlavorName"></p>
+                <label for="modalContainer">Size</label>
+                <select id="modalContainer">
+                    <option value="">Choose size</option>
+                </select>
+                <label for="modalQty">Quantity</label>
+                <input type="number" id="modalQty" min="1" value="1">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="modalAddBtn" style="width:100%;">Add to cart</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/cart.js"></script>
+    <script>
+        let flavors = [], containers = [];
+        let selectedFlavor = null;
+
+        // Placeholder image: consistent per flavor (works offline with fallback)
+        function productImageUrl(flavor) {
+            const name = (flavor.name || '').replace(/\s+/g, '');
+            return 'https://picsum.photos/seed/juice' + (flavor.id || name) + '/400/300';
+        }
+
+        async function loadCatalog() {
+            flavors = await get('/api/juices/flavors');
+            containers = await get('/api/juices/containers');
+        }
+
+        function openAddToCartModal(flavor) {
+            selectedFlavor = flavor;
+            document.getElementById('modalTitle').textContent = 'Add to cart';
+            document.getElementById('modalFlavorName').textContent = flavor.name;
+            document.getElementById('modalContainer').innerHTML =
+                '<option value="">Choose size</option>' +
+                containers.map(c => `<option value="${c.id}">${c.name} (${c.capacityMl}ml) — GHS ${c.price}</option>`).join('');
+            document.getElementById('modalQty').value = 1;
+            document.getElementById('addToCartModal').classList.add('is-open');
+            document.getElementById('addToCartModal').setAttribute('aria-hidden', 'false');
+        }
+
+        function closeModal() {
+            document.getElementById('addToCartModal').classList.remove('is-open');
+            document.getElementById('addToCartModal').setAttribute('aria-hidden', 'true');
+            selectedFlavor = null;
+        }
+
+        function renderProductGrid() {
+            const minPrice = containers.length ? Math.min(...containers.map(c => Number(c.price))) : 0;
+            document.getElementById('productGrid').innerHTML = flavors.map(flavor => `
+                <div class="product-card" data-flavor-id="${flavor.id}" role="button" tabindex="0">
+                    <img class="product-card-image" src="${productImageUrl(flavor)}" alt="${flavor.name}" loading="lazy" onerror="this.onerror=null; this.style.background='linear-gradient(135deg,#c8e6c9,#a5d6a7)'; this.removeAttribute('src');">
+                    <div class="product-card-body">
+                        <h3 class="product-card-title">${flavor.name}</h3>
+                        <div class="product-card-price">From GHS ${minPrice.toFixed(2)}</div>
+                        <div class="product-card-hint">Click to choose size & add to cart</div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('.product-card').forEach(card => {
+                const flavorId = parseInt(card.dataset.flavorId);
+                const flavor = flavors.find(f => f.id === flavorId);
+                card.addEventListener('click', () => openAddToCartModal(flavor));
+                card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAddToCartModal(flavor); } });
+            });
+        }
+
+        document.getElementById('modalClose').onclick = closeModal;
+        document.getElementById('addToCartModal').onclick = (e) => { if (e.target.id === 'addToCartModal') closeModal(); };
+        document.getElementById('modalAddBtn').onclick = () => {
+            if (!selectedFlavor) return;
+            const containerId = document.getElementById('modalContainer').value;
+            const qty = parseInt(document.getElementById('modalQty').value) || 1;
+            if (!containerId) { alert('Choose a size'); return; }
+            const container = containers.find(c => c.id == containerId);
+            cartAdd({
+                juiceFlavorId: selectedFlavor.id,
+                juiceFlavorName: selectedFlavor.name,
+                containerTypeId: container.id,
+                containerTypeName: container.name,
+                unitPrice: Number(container.price),
+                quantity: qty
+            });
+            renderCart();
+            closeModal();
+        };
+
+        document.getElementById('goToCheckout').onclick = () => { window.location.href = 'checkout.html'; };
+
+        // Show Dashboard / My orders / Logout when logged in; otherwise Login
+        fetch('/api/auth/profile', { credentials: 'include' })
+            .then(r => r.ok ? r.json() : null)
+            .then(user => {
+                if (user && user.role === 'CUSTOMER') {
+                    const auth = document.getElementById('navAuth');
+                    auth.innerHTML = '<a href="customer/dashboard.html">Dashboard</a> <a href="customer/my-orders.html">My orders</a> <a href="#" id="navLogout">Logout</a>';
+                    document.getElementById('navLogout').onclick = async (e) => { e.preventDefault(); await fetch('/api/auth/logout', { credentials: 'include' }); window.location.href = '/login.html'; };
+                }
+            })
+            .catch(() => {});
+
+        (async () => {
+            await loadCatalog();
+            renderProductGrid();
+            renderCart();
+        })().catch(() => {
+            document.getElementById('productGrid').innerHTML = '<p class="alert alert-error">Could not load products. Check you are online and try again.</p>';
+        });
+    </script>
+</body>
+</html>

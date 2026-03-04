@@ -1,22 +1,27 @@
 # JuiceBiz Management System
 
-A web-based business management system for fresh juice production, event equipment rental, and event services (juice stand setup, decoration, buffet). Built with **Java Spring Boot**, **MySQL**, and vanilla **HTML/CSS/JavaScript**.
+A **simplified** web-based system for managing fresh juice orders: customers place orders and pay; admins manage the catalog and order status. Built with **Java Spring Boot**, **MySQL**, and vanilla **HTML/CSS/JavaScript**. Suitable for **school projects** and **junior developers**.
 
-## Features
+## What’s in this project
 
-- **Authentication**: Register (customer), login, session-based auth, role-based redirect (Admin / Customer)
-- **Juice**: Catalog (flavors, container types with price), place multi-item orders, 50% minimum payment, status flow (PENDING → PARTIAL_PAID → IN_PRODUCTION → READY → DELIVERED), cancel from PENDING/PARTIAL_PAID
-- **Rentals**: Catalog (products with daily rate and quantity), check availability by date range, place rental orders, cancel from PENDING/CONFIRMED, record damages and penalties (admin)
-- **Services**: Catalog (services with base price), admin-managed calendar of available dates, book a service for a date, cancel from PENDING/CONFIRMED
-- **Payments**: Make payment against juice/rental/service orders (Cash, Mobile Money, Bank Transfer, Card), 50% minimum to confirm, payment history
-- **Dashboards**: Customer (pending count, outstanding balance, recent orders); Admin (orders today, revenue today, pending payments, active rentals, recent orders)
-- **Admin**: Manage juice flavors & containers, rental products, services, service calendar; update order/booking status; record rental damages; view payments and reports
+- **Guest flow**: Anyone can open the **shop** (no login), see flavors and sizes/prices, add to **cart**, and click **Place order**. At checkout we ask for email, name, phone, password, and delivery date—then we create their account and the order. So customers see the value before signing up.
+- **Authentication**: Register (customer), login, logout. Session-based; after login the server remembers who you are.
+- **Juice orders**: Catalog (flavors + container types with price). Customer places an order (multiple lines: flavor, container, quantity), sees “My orders”, can cancel if still PENDING or PARTIAL_PAID, and make payments.
+- **Payments**: Record payment against a juice order (Cash, Mobile Money, etc.). When 50% or more is paid, order can move to PARTIAL_PAID.
+- **Admin**: Manage juice flavors and container types; list all juice orders and update status (e.g. IN_PRODUCTION → READY → DELIVERED); view payments and simple reports.
+
+**Rentals and event services have been removed** to keep the project easy to follow. The codebase is commented so you can see what each part does.
+
+## For learners
+
+- **[LEARNING.md](LEARNING.md)** – Explains project structure, how a request flows (e.g. login → session → place order), and where to start reading the code.
+- **Comments** – Java classes and important methods have comments; `application.properties` is commented too.
 
 ## Tech stack
 
-- **Backend**: Java 17, Spring Boot 3.2, Spring Data JPA, Spring Security (BCrypt + session)
+- **Backend**: Java 17, Spring Boot 3.2, Spring Data JPA, Spring Security (BCrypt for passwords)
 - **Database**: MySQL 8
-- **Frontend**: HTML, CSS, JavaScript (no frameworks), static files served from `/static`
+- **Frontend**: HTML, CSS, JavaScript (no frameworks), in `src/main/resources/static/`
 
 ## Prerequisites
 
@@ -24,70 +29,51 @@ A web-based business management system for fresh juice production, event equipme
 - **Maven 3.6+**
 - **MySQL 8** (running on `localhost:3306`)
 
-**New to this stack?** See **[SETUP.md](SETUP.md)** for step-by-step environment setup on **Mac** and **Windows** (installing Java, Maven, MySQL and running the app).
+**New to this stack?** See **[SETUP.md](SETUP.md)** for step-by-step setup on **Mac** and **Windows**.
 
-## Setup
+## Quick start
 
-1. **MySQL**: Create a database (optional; app can create it if allowed):
+1. **MySQL**: Ensure MySQL is running. Optionally create the database:
    ```bash
    mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS juicebiz;"
    ```
 
-2. **Configuration**: Edit `src/main/resources/application.properties` if needed:
-   - `spring.datasource.url` – JDBC URL (default: `jdbc:mysql://localhost:3306/juicebiz?createDatabaseIfNotExist=true&...`)
-   - `spring.datasource.username` / `spring.datasource.password` – your MySQL user/password
-   - `server.port` – default 8080
+2. **Config**: Edit `src/main/resources/application.properties` and set your MySQL `username` and `password` if needed.
 
-3. **Run the application**:
+3. **Run**:
    ```bash
    mvn spring-boot:run
    ```
 
-4. **Open in browser**: `http://localhost:8080`
-   - First run seeds an **admin** user and sample catalog (see below).
+4. **Browser**: Open **http://localhost:8080**
    - **Admin**: `admin@juicebiz.com` / `admin123`
    - **Customer**: `customer@test.com` / `test123`
 
-## Project structure
+On first run, the app creates the tables and seeds one admin, one customer, and sample juice flavors and container types.
 
-```
-src/main/java/com/juicebiz/
-├── JuiceBizApplication.java
-├── config/          # Security, session filter, CORS, data loader
-├── controller/      # Auth, juice, rental, service, payment, dashboard
-├── controller/admin/  # Admin CRUD and order/booking management
-├── dto/             # Request/response DTOs
-├── entity/          # JPA entities and enums
-├── repository/      # JPA repositories
-└── service/         # Business logic
-src/main/resources/
-├── application.properties
-├── schema.sql       # Optional reference schema
-├── data.sql         # Optional reference data (actual seed via DataLoader)
-└── static/          # Frontend: index.html, login.html, customer/*, admin/*, css/, js/
-```
+## Project structure (short)
 
-## API overview
+- **config/** – Session filter (who can call which API), security (BCrypt), seed data (DataLoader).
+- **controller/** – HTTP endpoints (auth, juice, payment, dashboard). **controller/admin/** – admin-only endpoints.
+- **dto/** – Request/response shapes (e.g. RegisterRequest, JuiceOrderRequest).
+- **entity/** – Database tables: User, JuiceFlavor, ContainerType, JuiceOrder, JuiceOrderItem, Payment.
+- **repository/** – Database access (find, save). Spring implements these from the interface.
+- **service/** – Business logic (AuthService, JuiceOrderService, PaymentService, DashboardService).
+
+Details and request flow are in **[LEARNING.md](LEARNING.md)**.
+
+## Main API endpoints
 
 - **Auth**: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/logout`, `GET /api/auth/profile`
 - **Juice**: `GET /api/juices/flavors`, `GET /api/juices/containers`, `POST /api/juices/orders`, `GET /api/juices/orders`, `GET /api/juices/orders/{id}`, `PUT /api/juices/orders/{id}/cancel`
-- **Rental**: `GET /api/rentals`, `GET /api/rentals/{id}/availability`, `POST /api/rentals/orders`, `GET /api/rentals/orders`, `GET /api/rentals/orders/{id}`, `PUT /api/rentals/orders/{id}/cancel`
-- **Service**: `GET /api/services`, `GET /api/services/{id}/available-dates`, `POST /api/services/bookings`, `GET /api/services/bookings`, `GET /api/services/bookings/{id}`, `PUT /api/services/bookings/{id}/cancel`
 - **Payment**: `POST /api/payments`, `GET /api/payments/my-payments`
 - **Dashboard**: `GET /api/dashboard/customer`
-- **Admin**: `/api/admin/juices/flavors`, `/api/admin/juices/containers`, `/api/admin/juice-orders`, `/api/admin/rentals`, `/api/admin/rental-orders`, `/api/admin/services`, `/api/admin/services/{id}/calendar`, `/api/admin/service-bookings`, `/api/admin/payments`, `/api/admin/dashboard`, `/api/admin/reports/sales`, etc.
+- **Admin**: `GET|POST|PUT|DELETE /api/admin/juices/flavors`, same for `/containers`; `GET /api/admin/juice-orders`, `PUT /api/admin/juice-orders/{id}/status`; `/api/admin/dashboard`, `/api/admin/payments`, `/api/admin/reports/sales`
 
-Protected routes require a valid session; `/api/admin/*` requires role `ADMIN`.
+Protected routes need a valid session; `/api/admin/*` needs role **ADMIN**.
 
-## Sample data (seeded on first run)
+## Sample data (first run)
 
 - **Users**: admin@juicebiz.com (admin123), customer@test.com (test123)
 - **Juice flavors**: Mango, Orange, Pineapple, Mixed Fruit, Apple, Watermelon
 - **Containers**: Pouch 250ml GHS 3, Small Bottle 350ml GHS 5, Medium 500ml GHS 7.50, Large 1000ml GHS 12
-- **Rentals**: e.g. Artificial Grass 10x10ft GHS 50/day, Canopy Tent GHS 100/day, etc.
-- **Services**: Juice Stand Setup GHS 200, Event Decoration GHS 300, Buffet GHS 500, Full Event Package GHS 900
-- **Service calendar**: Next 30 days marked available for each service (for demo)
-
-## License
-
-Internal use / as required by your organization.

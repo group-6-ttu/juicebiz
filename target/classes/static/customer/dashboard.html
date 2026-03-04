@@ -9,13 +9,11 @@
 <body>
     <nav>
         <div class="container">
-            <span>JuiceBiz - <span id="userName">Customer</span></span>
-            <div>
-                <a href="dashboard.html">Dashboard</a>
-                <a href="place-juice-order.html">Juice Order</a>
-                <a href="rentals.html">Rentals</a>
-                <a href="services.html">Services</a>
-                <a href="my-orders.html">My Orders</a>
+            <a href="dashboard.html" class="nav-brand">JuiceBiz — <span id="userName">Customer</span></a>
+            <div class="nav-links">
+                <a href="dashboard.html" class="active">Dashboard</a>
+                <a href="../shop.html">Shop</a>
+                <a href="my-orders.html">My orders</a>
                 <a href="payments.html">Payments</a>
                 <a href="#" id="logout">Logout</a>
             </div>
@@ -24,6 +22,7 @@
     <div class="container">
         <h1>Dashboard</h1>
         <div id="alert" class="alert hidden"></div>
+        <!-- Simple summary: how many orders still pending, how much they still owe -->
         <div class="grid grid-3">
             <div class="card">
                 <div class="muted">Pending orders</div>
@@ -36,14 +35,41 @@
         </div>
         <h2>Quick links</h2>
         <p>
-            <a href="place-juice-order.html" class="btn btn-primary">Place juice order</a>
-            <a href="rentals.html" class="btn btn-secondary">Rent equipment</a>
-            <a href="services.html" class="btn btn-secondary">Book service</a>
+            <a href="../shop.html" class="btn btn-primary">Shop juice</a>
             <a href="my-orders.html" class="btn btn-secondary">My orders</a>
         </p>
         <h2>Recent orders</h2>
         <div id="recentOrders" class="card"></div>
     </div>
+
+    <!-- Payment modal -->
+    <div class="modal-overlay" id="paymentModal" aria-hidden="true">
+        <div class="modal" role="dialog" aria-labelledby="paymentModalTitle">
+            <div class="modal-header">
+                <h2 class="modal-title" id="paymentModalTitle">Make payment</h2>
+                <button type="button" class="modal-close" id="paymentModalClose" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="muted" id="paymentModalOrderInfo"></p>
+                <p><strong>Balance due: </strong><span id="paymentModalBalance">0</span> GHS</p>
+                <p class="muted" style="margin-bottom: 0.75rem;">At least 50% payment is required before we can start work on your order.</p>
+                <label for="paymentModalAmount">Amount (GHS)</label>
+                <input type="number" id="paymentModalAmount" step="0.01" min="0.01" placeholder="0.00">
+                <label for="paymentModalMethod">Payment method</label>
+                <select id="paymentModalMethod">
+                    <option value="Cash">Cash</option>
+                    <option value="Mobile Money">Mobile Money</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Card">Card</option>
+                </select>
+                <div id="paymentModalError" class="alert alert-error hidden mt-1"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="paymentModalSubmit" style="width:100%;">Submit payment</button>
+            </div>
+        </div>
+    </div>
+
     <script src="../js/api.js"></script>
     <script>
         document.getElementById('logout').onclick = async (e) => {
@@ -51,20 +77,89 @@
             await get('/api/auth/logout');
             window.location.href = '/login.html';
         };
-        (async () => {
-            const user = await ensureAuth();
-            document.getElementById('userName').textContent = user.fullName;
+
+        let paymentModalOrderId = null;
+
+        function canPayOrder(o) {
+            if (o.status === 'CANCELLED' || o.status === 'DELIVERED') return false;
+            const balance = Number(o.totalAmount) - Number(o.amountPaid);
+            return balance > 0;
+        }
+
+        function openPaymentModal(order) {
+            const balance = Number(order.totalAmount) - Number(order.amountPaid);
+            paymentModalOrderId = order.id;
+            document.getElementById('paymentModalTitle').textContent = 'Pay for Order #' + order.orderNumber;
+            document.getElementById('paymentModalOrderInfo').textContent = 'Order #' + order.orderNumber + ' — Total GHS ' + Number(order.totalAmount).toFixed(2) + ', paid GHS ' + Number(order.amountPaid).toFixed(2);
+            document.getElementById('paymentModalBalance').textContent = balance.toFixed(2);
+            document.getElementById('paymentModalAmount').value = '';
+            document.getElementById('paymentModalAmount').placeholder = balance.toFixed(2);
+            document.getElementById('paymentModalAmount').max = balance;
+            document.getElementById('paymentModalError').classList.add('hidden');
+            document.getElementById('paymentModal').classList.add('is-open');
+            document.getElementById('paymentModal').setAttribute('aria-hidden', 'false');
+        }
+
+        function closePaymentModal() {
+            paymentModalOrderId = null;
+            document.getElementById('paymentModal').classList.remove('is-open');
+            document.getElementById('paymentModal').setAttribute('aria-hidden', 'true');
+        }
+
+        document.getElementById('paymentModalClose').onclick = closePaymentModal;
+        document.getElementById('paymentModal').onclick = (e) => { if (e.target.id === 'paymentModal') closePaymentModal(); };
+
+        async function submitPaymentModal() {
+            const amount = parseFloat(document.getElementById('paymentModalAmount').value);
+            const method = document.getElementById('paymentModalMethod').value;
+            const errEl = document.getElementById('paymentModalError');
+            if (!amount || amount <= 0) {
+                errEl.textContent = 'Enter a valid amount';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (!paymentModalOrderId) return;
+            errEl.classList.add('hidden');
+            document.getElementById('paymentModalSubmit').disabled = true;
+            try {
+                await post('/api/payments', { orderType: 'JUICE', orderId: paymentModalOrderId, amount, paymentMethod: method });
+                closePaymentModal();
+                document.getElementById('paymentModalSubmit').disabled = false;
+                const alertEl = document.getElementById('alert');
+                alertEl.textContent = 'Payment recorded.';
+                alertEl.className = 'alert alert-success';
+                alertEl.classList.remove('hidden');
+                loadDashboard();
+            } catch (e) {
+                errEl.textContent = e.error || 'Payment failed';
+                errEl.classList.remove('hidden');
+                document.getElementById('paymentModalSubmit').disabled = false;
+            }
+        }
+        document.getElementById('paymentModalSubmit').onclick = submitPaymentModal;
+
+        let recentOrdersData = [];
+        async function loadDashboard() {
             const dash = await get('/api/dashboard/customer');
             document.getElementById('pendingCount').textContent = dash.pendingOrdersCount ?? 0;
             document.getElementById('outstandingBalance').textContent = 'GHS ' + (dash.outstandingBalance ?? 0).toFixed(2);
-            const recent = [
-                ...(dash.recentJuiceOrders || []).map(o => ({ type: 'Juice', ref: o.orderNumber, total: o.totalAmount, status: o.status })),
-                ...(dash.recentRentalOrders || []).map(o => ({ type: 'Rental', ref: o.orderNumber, total: o.totalAmount, status: o.status })),
-                ...(dash.recentServiceBookings || []).map(b => ({ type: 'Service', ref: b.bookingNumber, total: b.totalAmount, status: b.status }))
-            ].slice(0, 10);
-            document.getElementById('recentOrders').innerHTML = recent.length
-                ? '<table><tr><th>Type</th><th>Ref</th><th>Total</th><th>Status</th></tr>' + recent.map(r => `<tr><td>${r.type}</td><td>${r.ref}</td><td>GHS ${Number(r.total).toFixed(2)}</td><td><span class="badge badge-${(r.status||'').toLowerCase()}">${r.status}</span></td></tr>`).join('') + '</table>'
+            recentOrdersData = (dash.recentJuiceOrders || []).slice(0, 10);
+            document.getElementById('recentOrders').innerHTML = recentOrdersData.length
+                ? '<table><tr><th>Order #</th><th>Total</th><th>Status</th><th>Action</th></tr>' + recentOrdersData.map((o, i) => {
+                    const payBtn = canPayOrder(o) ? ` <a href="#" onclick="openPaymentModalByIndex(${i}); return false;">Pay</a>` : '';
+                    return `<tr><td>${o.orderNumber}</td><td>GHS ${Number(o.totalAmount).toFixed(2)}</td><td><span class="badge badge-${(o.status||'').toLowerCase()}">${o.status}</span></td><td><a href="order-detail.html?id=${o.id}">View</a>${payBtn}</td></tr>`;
+                }).join('') + '</table>'
                 : '<p class="muted">No recent orders.</p>';
+        }
+        function openPaymentModalByIndex(i) {
+            const o = recentOrdersData[parseInt(i, 10)];
+            if (o) openPaymentModal(o);
+        }
+
+        (async () => {
+            const user = await ensureAuth();
+            document.getElementById('userName').textContent = user.fullName;
+            await loadDashboard();
         })().catch(() => {});
     </script>
 </body>

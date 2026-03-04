@@ -3,6 +3,11 @@ package com.juicebiz.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
+/**
+ * One line in a juice order. Stored in "juice_order_items" table.
+ * Example: "Mango, Small Bottle, quantity 10". unitPrice is taken from the container at order time;
+ * subtotal = unitPrice × quantity. Flavor does not change price; only container size does.
+ */
 @Entity
 @Table(name = "juice_order_items")
 public class JuiceOrderItem {

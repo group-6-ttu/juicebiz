@@ -1,9 +1,14 @@
+/**
+ * JuiceBiz - Frontend API helpers
+ * All calls use credentials: 'include' so the session cookie is sent and the server knows who is logged in.
+ */
 const API_BASE = '';
 
+/** Generic request: GET/POST/PUT/DELETE. Throws if response is not ok (e.g. 401, 400). */
 async function api(path, options = {}) {
     const res = await fetch(API_BASE + path, {
         ...options,
-        credentials: 'include',
+        credentials: 'include',  // send session cookie
         headers: { 'Content-Type': 'application/json', ...options.headers }
     });
     const text = await res.text();
@@ -21,6 +26,7 @@ function redirectToLogin() {
     window.location.href = '/login.html';
 }
 
+/** Call this on pages that require login. If not logged in, redirects to login. Returns current user. */
 async function ensureAuth() {
     try {
         const user = await get('/api/auth/profile');
@@ -31,6 +37,7 @@ async function ensureAuth() {
     }
 }
 
+/** Call this on admin pages. If not admin, redirects to customer dashboard. Returns current user or null. */
 async function ensureAdmin() {
     const user = await ensureAuth();
     if (user.role !== 'ADMIN') {

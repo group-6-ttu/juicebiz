@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 import java.util.List;
 
+/** Body of POST /api/juices/orders. Each item has flavorId, containerId, quantity; deliveryDate must be in the future. */
 public class JuiceOrderRequest {
 
     @Valid

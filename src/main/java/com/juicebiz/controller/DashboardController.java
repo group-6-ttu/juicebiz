@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/**
+ * Customer dashboard API: summary data (pending order count, outstanding balance, recent orders).
+ * Requires valid session. Admin dashboard is under /api/admin/ (AdminDashboardController).
+ */
 @RestController
 @RequestMapping("/api/dashboard")
 public class DashboardController {
@@ -19,6 +23,7 @@ public class DashboardController {
         this.dashboardService = dashboardService;
     }
 
+    /** Returns pendingOrdersCount, outstandingBalance, recentJuiceOrders for the logged-in customer. */
     @GetMapping("/customer")
     public ResponseEntity<Map<String, Object>> customerDashboard(HttpSession session) {
         Long userId = (Long) session.getAttribute("userId");

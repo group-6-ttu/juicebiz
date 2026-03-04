@@ -1,8 +1,12 @@
 package com.juicebiz.service;
 
-import com.juicebiz.entity.*;
-import com.juicebiz.repository.*;
+import com.juicebiz.dto.JuiceOrderResponse;
+import com.juicebiz.entity.JuiceOrder;
+import com.juicebiz.entity.JuiceOrderStatus;
+import com.juicebiz.repository.JuiceOrderRepository;
+import com.juicebiz.repository.PaymentRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -11,95 +15,87 @@ import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
+/**
+ * Builds dashboard data for customer and admin.
+ * Customer: pending order count, outstanding balance, recent juice orders.
+ * Admin: orders today, revenue today, pending payments count, recent juice orders.
+ */
 @Service
 public class DashboardService {
 
     private final JuiceOrderRepository juiceOrderRepository;
-    private final RentalOrderRepository rentalOrderRepository;
-    private final ServiceBookingRepository serviceBookingRepository;
     private final PaymentRepository paymentRepository;
 
-    public DashboardService(JuiceOrderRepository juiceOrderRepository, RentalOrderRepository rentalOrderRepository,
-                            ServiceBookingRepository serviceBookingRepository, PaymentRepository paymentRepository) {
+    public DashboardService(JuiceOrderRepository juiceOrderRepository, PaymentRepository paymentRepository) {
         this.juiceOrderRepository = juiceOrderRepository;
-        this.rentalOrderRepository = rentalOrderRepository;
-        this.serviceBookingRepository = serviceBookingRepository;
         this.paymentRepository = paymentRepository;
     }
 
+    /**
+     * Data for the customer dashboard: how many orders are still "active",
+     * total balance they still owe, and last 5 juice orders.
+     * Transactional so DTO conversion can load lazy relations.
+     */
+    @Transactional(readOnly = true)
     public Map<String, Object> getCustomerDashboard(Long customerId) {
-        Map<String, Object> dash = new HashMap<>();
-        List<JuiceOrder> juiceOrders = juiceOrderRepository.findByCustomerIdOrderByCreatedAtDesc(customerId);
-        List<RentalOrder> rentalOrders = rentalOrderRepository.findByCustomerIdOrderByCreatedAtDesc(customerId);
-        List<ServiceBooking> serviceBookings = serviceBookingRepository.findByCustomerIdOrderByCreatedAtDesc(customerId);
+        List<JuiceOrder> orders = juiceOrderRepository.findByCustomerIdOrderByCreatedAtDesc(customerId);
 
-        long pendingCount = Stream.concat(
-                juiceOrders.stream().filter(o -> o.getStatus() != JuiceOrderStatus.CANCELLED && o.getStatus() != JuiceOrderStatus.DELIVERED),
-                Stream.concat(
-                        rentalOrders.stream().filter(o -> o.getStatus() != RentalOrderStatus.CANCELLED && o.getStatus() != RentalOrderStatus.COMPLETED),
-                        serviceBookings.stream().filter(b -> b.getStatus() != ServiceBookingStatus.CANCELLED && b.getStatus() != ServiceBookingStatus.COMPLETED)
-                )
-        ).count();
+        // Count orders that are not yet finished (not cancelled, not delivered)
+        long pendingCount = orders.stream()
+                .filter(o -> o.getStatus() != JuiceOrderStatus.CANCELLED && o.getStatus() != JuiceOrderStatus.DELIVERED)
+                .count();
 
+        // Sum of (total - paid) for those same orders
         BigDecimal outstanding = BigDecimal.ZERO;
-        for (JuiceOrder o : juiceOrders) {
-            if (o.getStatus() != JuiceOrderStatus.CANCELLED && o.getStatus() != JuiceOrderStatus.DELIVERED)
+        for (JuiceOrder o : orders) {
+            if (o.getStatus() != JuiceOrderStatus.CANCELLED && o.getStatus() != JuiceOrderStatus.DELIVERED) {
                 outstanding = outstanding.add(o.getTotalAmount().subtract(o.getAmountPaid()));
-        }
-        for (RentalOrder o : rentalOrders) {
-            if (o.getStatus() != RentalOrderStatus.CANCELLED && o.getStatus() != RentalOrderStatus.COMPLETED)
-                outstanding = outstanding.add(o.getTotalAmount().add(o.getPenaltyAmount() != null ? o.getPenaltyAmount() : BigDecimal.ZERO).subtract(o.getAmountPaid()));
-        }
-        for (ServiceBooking b : serviceBookings) {
-            if (b.getStatus() != ServiceBookingStatus.CANCELLED && b.getStatus() != ServiceBookingStatus.COMPLETED)
-                outstanding = outstanding.add(b.getTotalAmount().subtract(b.getAmountPaid()));
+            }
         }
 
+        List<JuiceOrderResponse> recentDtos = orders.stream().limit(5).map(JuiceOrderResponse::from).collect(Collectors.toList());
+        Map<String, Object> dash = new HashMap<>();
         dash.put("pendingOrdersCount", pendingCount);
         dash.put("outstandingBalance", outstanding);
-        dash.put("recentJuiceOrders", juiceOrders.stream().limit(5).toList());
-        dash.put("recentRentalOrders", rentalOrders.stream().limit(5).toList());
-        dash.put("recentServiceBookings", serviceBookings.stream().limit(5).toList());
+        dash.put("recentJuiceOrders", recentDtos);
         return dash;
     }
 
+    /**
+     * Data for the admin dashboard: orders created today, revenue today,
+     * how many orders still have unpaid balance, and last 5 juice orders.
+     * Transactional so DTO conversion can load lazy relations.
+     */
+    @Transactional(readOnly = true)
     public Map<String, Object> getAdminDashboard() {
         LocalDateTime startOfToday = LocalDate.now().atStartOfDay();
         LocalDateTime endOfToday = LocalDate.now().atTime(LocalTime.MAX);
 
-        long juiceToday = juiceOrderRepository.findAllByOrderByCreatedAtDesc().stream()
+        List<JuiceOrder> allOrders = juiceOrderRepository.findAllByOrderByCreatedAtDesc();
+
+        // Orders created today
+        long ordersToday = allOrders.stream()
                 .filter(o -> !o.getCreatedAt().isBefore(startOfToday) && !o.getCreatedAt().isAfter(endOfToday))
-                .count();
-        long rentalToday = rentalOrderRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(o -> !o.getCreatedAt().isBefore(startOfToday) && !o.getCreatedAt().isAfter(endOfToday))
-                .count();
-        long serviceToday = serviceBookingRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(b -> !b.getCreatedAt().isBefore(startOfToday) && !b.getCreatedAt().isAfter(endOfToday))
                 .count();
 
+        // Total payment amount received today
         BigDecimal revenueToday = paymentRepository.sumAmountBetween(startOfToday, endOfToday);
         if (revenueToday == null) revenueToday = BigDecimal.ZERO;
 
-        long pendingPayments = juiceOrderRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(o -> o.getStatus() != JuiceOrderStatus.CANCELLED && o.getStatus() != JuiceOrderStatus.DELIVERED && o.getAmountPaid().compareTo(o.getTotalAmount()) < 0).count()
-                + rentalOrderRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(o -> o.getStatus() != RentalOrderStatus.CANCELLED && o.getStatus() != RentalOrderStatus.COMPLETED && o.getAmountPaid().compareTo(o.getTotalAmount().add(o.getPenaltyAmount() != null ? o.getPenaltyAmount() : BigDecimal.ZERO)) < 0).count()
-                + serviceBookingRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(b -> b.getStatus() != ServiceBookingStatus.CANCELLED && b.getStatus() != ServiceBookingStatus.COMPLETED && b.getAmountPaid().compareTo(b.getTotalAmount()) < 0).count();
+        // Orders that are not cancelled/delivered and still have balance due
+        long pendingPaymentsCount = allOrders.stream()
+                .filter(o -> o.getStatus() != JuiceOrderStatus.CANCELLED && o.getStatus() != JuiceOrderStatus.DELIVERED
+                        && o.getAmountPaid().compareTo(o.getTotalAmount()) < 0)
+                .count();
 
-        long activeRentals = rentalOrderRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(o -> o.getStatus() == RentalOrderStatus.ACTIVE).count();
-
+        List<JuiceOrderResponse> recentDtos = allOrders.stream().limit(5).map(JuiceOrderResponse::from).collect(Collectors.toList());
         Map<String, Object> dash = new HashMap<>();
-        dash.put("ordersToday", juiceToday + rentalToday + serviceToday);
+        dash.put("ordersToday", ordersToday);
         dash.put("revenueToday", revenueToday);
-        dash.put("pendingPaymentsCount", pendingPayments);
-        dash.put("activeRentalsCount", activeRentals);
-        dash.put("recentJuiceOrders", juiceOrderRepository.findAllByOrderByCreatedAtDesc().stream().limit(5).toList());
-        dash.put("recentRentalOrders", rentalOrderRepository.findAllByOrderByCreatedAtDesc().stream().limit(5).toList());
-        dash.put("recentServiceBookings", serviceBookingRepository.findAllByOrderByCreatedAtDesc().stream().limit(5).toList());
+        dash.put("pendingPaymentsCount", pendingPaymentsCount);
+        dash.put("recentJuiceOrders", recentDtos);
         return dash;
     }
 }

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout - JuiceBiz</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <a href="shop.html" class="nav-brand">JuiceBiz</a>
+            <div class="nav-links">
+                <a href="shop.html">Shop</a>
+                <a href="cart.html" class="cart-link">Cart <span class="cart-count" id="checkoutCartCount">0</span></a>
+                <span id="navAuth"><a href="login.html">Login</a></span>
+            </div>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Place your order</h1>
+        <p class="muted" id="checkoutIntro">We only need a few details to create your account and track this order.</p>
+        <div id="alert" class="alert hidden"></div>
+        <div id="cartSummary" class="card"></div>
+        <form id="checkoutForm" class="card">
+            <div id="guestDetails">
+                <h2>Your details</h2>
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" placeholder="you@example.com">
+                <label for="fullName">Full name</label>
+                <input type="text" id="fullName" name="fullName">
+                <label for="phone">Phone</label>
+                <input type="tel" id="phone" name="phone" minlength="10" placeholder="e.g. 0244123456">
+                <label for="password">Password (min 6 characters)</label>
+                <input type="password" id="password" name="password" minlength="6" placeholder="To log in later and track orders">
+                <p id="alreadyRegistered" class="alert alert-error hidden">This email is already registered. Enter your password above and we will use your existing account.</p>
+            </div>
+            <label for="deliveryDate">Delivery date</label>
+            <input type="date" id="deliveryDate" name="deliveryDate" required>
+            <button type="submit" class="btn btn-primary" id="submitBtn">Place order</button>
+        </form>
+    </div>
+    <script src="js/api.js"></script>
+    <script src="js/cart.js"></script>
+    <script>
+        const deliveryDate = document.getElementById('deliveryDate');
+        deliveryDate.min = new Date().toISOString().slice(0, 10);
+
+        let isLoggedIn = false;
+
+        function showAlert(msg, isError) {
+            const el = document.getElementById('alert');
+            el.textContent = msg;
+            el.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            el.classList.remove('hidden');
+        }
+
+        // Show cart summary at top; disable place order if cart empty
+        const items = cartGet();
+        const total = cartTotal();
+        document.getElementById('cartSummary').innerHTML = items.length
+            ? '<p><strong>Order total: GHS ' + total.toFixed(2) + '</strong> (' + items.length + ' line(s))</p>'
+            : '<p class="muted">Cart is empty. <a href="shop.html">Go to shop</a>.</p>';
+        document.getElementById('submitBtn').disabled = items.length === 0;
+        const cartCountEl = document.getElementById('checkoutCartCount');
+        if (cartCountEl) cartCountEl.textContent = items.reduce((n, i) => n + i.quantity, 0);
+
+        // Logged-in nav and simplified checkout (no guest form)
+        fetch('/api/auth/profile', { credentials: 'include' })
+            .then(r => r.ok ? r.json() : null)
+            .then(user => {
+                if (user && user.role === 'CUSTOMER') {
+                    isLoggedIn = true;
+                    document.getElementById('navAuth').innerHTML = '<a href="customer/dashboard.html">Dashboard</a> <a href="customer/my-orders.html">My orders</a> <a href="#" id="navLogout">Logout</a>';
+                    document.getElementById('navLogout').onclick = async (e) => { e.preventDefault(); await fetch('/api/auth/logout', { credentials: 'include' }); window.location.href = '/login.html'; };
+                    document.getElementById('guestDetails').classList.add('hidden');
+                    document.getElementById('checkoutIntro').textContent = 'Confirm delivery date and place your order.';
+                }
+            })
+            .catch(() => {});
+
+        document.getElementById('checkoutForm').onsubmit = async (e) => {
+            e.preventDefault();
+            if (items.length === 0) { showAlert('Cart is empty.', true); return; }
+            const delivery = document.getElementById('deliveryDate').value;
+            const submitBtn = document.getElementById('submitBtn');
+            const alreadyMsg = document.getElementById('alreadyRegistered');
+
+            if (!isLoggedIn) {
+                const email = document.getElementById('email').value.trim();
+                const fullName = document.getElementById('fullName').value.trim();
+                const phone = document.getElementById('phone').value.trim();
+                const password = document.getElementById('password').value;
+                if (!email || !fullName || !phone || !password) {
+                    showAlert('Please fill in all your details.', true);
+                    return;
+                }
+            }
+
+            submitBtn.disabled = true;
+            alreadyMsg.classList.add('hidden');
+            showAlert('', false);
+
+            try {
+                const wasGuest = !isLoggedIn;
+                if (!isLoggedIn) {
+                    const email = document.getElementById('email').value.trim();
+                    const fullName = document.getElementById('fullName').value.trim();
+                    const phone = document.getElementById('phone').value.trim();
+                    const password = document.getElementById('password').value;
+                    try {
+                        await post('/api/auth/register', { email, fullName, phone, password });
+                    } catch (err) {
+                        if (err.error && err.error.toLowerCase().includes('already registered')) {
+                            alreadyMsg.classList.remove('hidden');
+                            submitBtn.disabled = false;
+                            return;
+                        }
+                        throw err;
+                    }
+                    // Log in under the hood so they're instantly authenticated (no need to visit login page)
+                    await post('/api/auth/login', { email, password });
+                }
+                const orderPayload = { items: cartToOrderItems(), deliveryDate: delivery };
+                const order = await post('/api/juices/orders', orderPayload);
+                cartClear();
+
+                // Show they're logged in in the nav (session is already set from login)
+                document.getElementById('navAuth').innerHTML = '<a href="customer/dashboard.html">Dashboard</a> <a href="customer/my-orders.html">My orders</a> <a href="#" id="navLogout">Logout</a>';
+                document.getElementById('navLogout').onclick = async (ev) => { ev.preventDefault(); await fetch('/api/auth/logout', { credentials: 'include' }); window.location.href = '/login.html'; };
+
+                if (wasGuest) {
+                    showAlert('Order placed! Order #' + order.orderNumber + '. You\'re signed in — taking you to your dashboard…', false);
+                    submitBtn.textContent = 'Go to dashboard now';
+                    submitBtn.onclick = () => { window.location.href = 'customer/dashboard.html'; };
+                    setTimeout(() => { window.location.href = 'customer/dashboard.html'; }, 2000);
+                } else {
+                    showAlert('Order placed! Order #' + order.orderNumber + '. You can track it in My orders.', false);
+                    submitBtn.textContent = 'Go to my orders';
+                    submitBtn.onclick = () => { window.location.href = 'customer/my-orders.html'; };
+                }
+                submitBtn.disabled = false;
+                submitBtn.type = 'button';
+            } catch (err) {
+                showAlert(err.error || 'Something went wrong. Try again.', true);
+                submitBtn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>

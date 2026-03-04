@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admins - JuiceBiz</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav>
+        <div class="container">
+            <a href="dashboard.html" class="nav-brand">JuiceBiz Admin</a>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="juice-orders.html">Juice orders</a>
+                <a href="catalog.html">Catalog</a>
+                <a href="payments.html">Payments</a>
+                <a href="admins.html" class="active">Admins</a>
+                <a href="#" id="logout">Logout</a>
+            </div>
+        </div>
+    </nav>
+    <div class="container">
+        <h1>Admin team</h1>
+        <p class="muted">There is no public admin registration. Only existing admins can add new admins here.</p>
+        <div id="alert" class="alert hidden"></div>
+
+        <div class="card">
+            <h2>Add new admin</h2>
+            <form id="addAdminForm">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required placeholder="admin@example.com">
+                <label for="fullName">Full name</label>
+                <input type="text" id="fullName" name="fullName" required>
+                <label for="phone">Phone</label>
+                <input type="tel" id="phone" name="phone" required minlength="10" placeholder="e.g. 0244123456">
+                <label for="password">Password (min 6 characters)</label>
+                <input type="password" id="password" name="password" required minlength="6" placeholder="They will use this to log in">
+                <button type="submit" class="btn btn-primary">Add admin</button>
+            </form>
+        </div>
+
+        <h2 class="mt-1">Current admins</h2>
+        <div id="adminList" class="card"></div>
+    </div>
+    <script src="../js/api.js"></script>
+    <script>
+        document.getElementById('logout').onclick = async (e) => {
+            e.preventDefault();
+            await get('/api/auth/logout');
+            window.location.href = '/login.html';
+        };
+
+        function showAlert(msg, isError) {
+            const el = document.getElementById('alert');
+            el.textContent = msg;
+            el.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            el.classList.remove('hidden');
+        }
+
+        async function loadAdmins() {
+            const admins = await get('/api/admin/admins');
+            const listEl = document.getElementById('adminList');
+            listEl.innerHTML = admins.length
+                ? '<table><tr><th>Email</th><th>Full name</th><th>Phone</th></tr>' +
+                    admins.map(a => `<tr><td>${a.email}</td><td>${a.fullName}</td><td>${a.phone || '-'}</td></tr>`).join('') + '</table>'
+                : '<p class="muted">No admins yet.</p>';
+        }
+
+        document.getElementById('addAdminForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const fullName = document.getElementById('fullName').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const password = document.getElementById('password').value;
+            try {
+                await post('/api/admin/admins', { email, fullName, phone, password });
+                showAlert('Admin added. They can log in with that email and password.', false);
+                document.getElementById('addAdminForm').reset();
+                loadAdmins();
+            } catch (err) {
+                showAlert(err.error || 'Failed to add admin', true);
+            }
+        };
+
+        (async () => {
+            await ensureAdmin();
+            await loadAdmins();
+        })().catch(() => {});
+    </script>
+</body>
+</html>

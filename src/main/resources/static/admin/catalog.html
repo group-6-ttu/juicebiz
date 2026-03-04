@@ -9,81 +9,72 @@
 <body>
     <nav>
         <div class="container">
-            <a href="dashboard.html">Dashboard</a>
-            <a href="catalog.html">Catalog</a>
-            <a href="/login.html">Logout</a>
+            <a href="dashboard.html" class="nav-brand">JuiceBiz Admin</a>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="juice-orders.html">Juice orders</a>
+                <a href="catalog.html" class="active">Catalog</a>
+                <a href="payments.html">Payments</a>
+                <a href="admins.html">Admins</a>
+                <a href="#" id="navLogout">Logout</a>
+            </div>
         </div>
     </nav>
     <div class="container">
         <h1>Catalog management</h1>
+        <p class="muted">Manage what customers see when they place an order: juice flavors and container types (size + price).</p>
         <div class="card">
             <h2>Juice flavors</h2>
+            <p class="muted">e.g. Mango, Orange. Customers pick a flavor for each line item.</p>
             <button type="button" class="btn btn-primary" onclick="addFlavor()">Add flavor</button>
-            <div id="flavors"></div>
+            <div id="flavors" class="mt-1"></div>
         </div>
         <div class="card">
             <h2>Container types</h2>
+            <p class="muted">e.g. Pouch 250ml = GHS 3. Price is per container; flavor does not change price.</p>
             <button type="button" class="btn btn-primary" onclick="addContainer()">Add container</button>
-            <div id="containers"></div>
-        </div>
-        <div class="card">
-            <h2>Rental products</h2>
-            <button type="button" class="btn btn-primary" onclick="addRental()">Add product</button>
-            <div id="rentals"></div>
-        </div>
-        <div class="card">
-            <h2>Services</h2>
-            <button type="button" class="btn btn-primary" onclick="addService()">Add service</button>
-            <div id="services"></div>
+            <div id="containers" class="mt-1"></div>
         </div>
     </div>
     <script src="../js/api.js"></script>
     <script>
         async function load() {
-            const [flavors, containers, rentals, services] = await Promise.all([
+            const [flavors, containers] = await Promise.all([
                 get('/api/admin/juices/flavors'),
-                get('/api/admin/juices/containers'),
-                get('/api/admin/rentals'),
-                get('/api/admin/services')
+                get('/api/admin/juices/containers')
             ]);
-            document.getElementById('flavors').innerHTML = flavors.length ? '<table><tr><th>Name</th><th>Active</th><th></th></tr>' + flavors.map(f => `<tr><td>${f.name}</td><td>${f.isActive}</td><td><button class="btn btn-secondary" onclick="editFlavor(${f.id}, '${f.name}', '${(f.description||'').replace(/'/g,"\\'")}', ${f.isActive})">Edit</button></td></tr>`).join('') + '</table>' : '<p class="muted">None.</p>';
-            document.getElementById('containers').innerHTML = containers.length ? '<table><tr><th>Name</th><th>Capacity (ml)</th><th>Price</th><th>Active</th><th></th></tr>' + containers.map(c => `<tr><td>${c.name}</td><td>${c.capacityMl}</td><td>GHS ${c.price}</td><td>${c.isActive}</td><td><button class="btn btn-secondary" onclick="editContainer(${c.id})">Edit</button></td></tr>`).join('') + '</table>' : '<p class="muted">None.</p>';
-            document.getElementById('rentals').innerHTML = rentals.length ? '<table><tr><th>Name</th><th>Daily rate</th><th>Total / Available</th><th></th></tr>' + rentals.map(r => `<tr><td>${r.name}</td><td>GHS ${r.dailyRate}</td><td>${r.quantityTotal} / ${r.quantityAvailable}</td><td><button class="btn btn-secondary" onclick="editRental(${r.id})">Edit</button></td></tr>`).join('') + '</table>' : '<p class="muted">None.</p>';
-            document.getElementById('services').innerHTML = services.length ? '<table><tr><th>Name</th><th>Base price</th><th>Active</th><th></th></tr>' + services.map(s => `<tr><td>${s.name}</td><td>GHS ${s.basePrice}</td><td>${s.isActive}</td><td><button class="btn btn-secondary" onclick="editService(${s.id})">Edit</button> <a href="service-calendar.html?id=${s.id}">Calendar</a></td></tr>`).join('') + '</table>' : '<p class="muted">None.</p>';
+            document.getElementById('flavors').innerHTML = flavors.length
+                ? '<table><tr><th>Name</th><th>Active</th><th></th></tr>' + flavors.map(f => `<tr><td>${f.name}</td><td>${f.isActive}</td><td><button class="btn btn-secondary" onclick="editFlavor(${f.id}, '${(f.name||'').replace(/'/g,"\\'")}')">Edit</button></td></tr>`).join('') + '</table>'
+                : '<p class="muted">None. Add a flavor above.</p>';
+            document.getElementById('containers').innerHTML = containers.length
+                ? '<table><tr><th>Name</th><th>Capacity (ml)</th><th>Price (GHS)</th><th>Active</th><th></th></tr>' + containers.map(c => `<tr><td>${c.name}</td><td>${c.capacityMl}</td><td>${c.price}</td><td>${c.isActive}</td><td><button class="btn btn-secondary" onclick="editContainer(${c.id}, '${(c.name||'').replace(/'/g,"\\'")}', ${c.capacityMl}, ${c.price})">Edit</button></td></tr>`).join('') + '</table>'
+                : '<p class="muted">None. Add a container above.</p>';
         }
         function addFlavor() {
-            const name = prompt('Flavor name');
+            const name = prompt('Flavor name (e.g. Mango)');
             if (!name) return;
             post('/api/admin/juices/flavors', { name, isActive: true }).then(load);
         }
-        function editFlavor(id, name, desc, isActive) {
-            const n = prompt('Name', name);
+        function editFlavor(id, name) {
+            const n = prompt('Flavor name', name);
             if (n === null) return;
-            put(`/api/admin/juices/flavors/${id}`, { name: n, description: desc, isActive }).then(load);
+            put('/api/admin/juices/flavors/' + id, { name: n, isActive: true }).then(load);
         }
         function addContainer() {
-            const name = prompt('Container name');
-            const capacity = prompt('Capacity (ml)');
-            const price = prompt('Price (GHS)');
+            const name = prompt('Container name (e.g. Pouch)');
+            const capacity = prompt('Capacity in ml (e.g. 250)');
+            const price = prompt('Price in GHS (e.g. 3)');
             if (!name || !capacity || !price) return;
             post('/api/admin/juices/containers', { name, capacityMl: +capacity, price: +price, isActive: true }).then(load);
         }
-        function editContainer(id) { alert('Use API or add simple form'); load(); }
-        function addRental() {
-            const name = prompt('Product name');
-            const dailyRate = prompt('Daily rate (GHS)');
-            const qty = prompt('Total quantity');
-            if (!name || !dailyRate || !qty) return;
-            post('/api/admin/rentals', { name, dailyRate: +dailyRate, quantityTotal: +qty, isActive: true }).then(load);
+        function editContainer(id, name, capacityMl, price) {
+            const n = prompt('Container name', name);
+            const cap = prompt('Capacity (ml)', capacityMl);
+            const p = prompt('Price (GHS)', price);
+            if (n === null && cap === null && p === null) return;
+            put('/api/admin/juices/containers/' + id, { name: n || name, capacityMl: cap != null ? +cap : capacityMl, price: p != null ? +p : price, isActive: true }).then(load);
         }
-        function editRental(id) { load(); }
-        function addService() {
-            const name = prompt('Service name');
-            const basePrice = prompt('Base price (GHS)');
-            if (!name || !basePrice) return;
-            post('/api/admin/services', { name, basePrice: +basePrice, isActive: true }).then(load);
-        }
-        function editService(id) { load(); }
+        document.getElementById('navLogout').onclick = async (e) => { e.preventDefault(); await get('/api/auth/logout'); window.location.href = '/login.html'; };
         (async () => { await ensureAdmin(); await load(); })().catch(() => {});
     </script>
 </body>

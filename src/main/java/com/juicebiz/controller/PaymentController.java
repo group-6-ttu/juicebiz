@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Payment API: record a payment and list "my payments".
+ * All endpoints require a valid session. We only support orderType JUICE; the service updates order amount_paid and may set status to PARTIAL_PAID when 50%+ is paid, and sends status-based payment emails (async).
+ */
 @RestController
 @RequestMapping("/api/payments")
 public class PaymentController {
@@ -20,6 +24,7 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
+    /** Record a payment for a juice order. Customer can only pay for their own order. */
     @PostMapping
     public ResponseEntity<?> makePayment(@Valid @RequestBody PaymentRequest req, HttpSession session) {
         Long userId = (Long) session.getAttribute("userId");
@@ -32,11 +37,11 @@ public class PaymentController {
         }
     }
 
+    /** List all payments made by the logged-in customer (for "My payments" page). */
     @GetMapping("/my-payments")
     public ResponseEntity<?> myPayments(HttpSession session) {
         Long userId = (Long) session.getAttribute("userId");
         if (userId == null) return ResponseEntity.status(401).build();
-        List<Payment> payments = paymentService.findByCustomerId(userId);
-        return ResponseEntity.ok(payments);
+        return ResponseEntity.ok(paymentService.findByCustomerIdAsResponse(userId));
     }
 }

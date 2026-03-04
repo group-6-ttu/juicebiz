@@ -3,21 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>JuiceBiz Management</title>
+    <title>JuiceBiz</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
     <div class="container">
-        <h1>JuiceBiz Management System</h1>
+        <h1>JuiceBiz</h1>
         <p>Loading...</p>
     </div>
     <script>
+        // Logged in → dashboard. Guest → shop (browse and add to cart without signing up).
         fetch('/api/auth/profile', { credentials: 'include' })
             .then(r => r.ok ? r.json() : Promise.reject())
             .then(user => {
                 window.location.href = user.role === 'ADMIN' ? '/admin/dashboard.html' : '/customer/dashboard.html';
             })
-            .catch(() => { window.location.href = '/login.html'; });
+            .catch(() => { window.location.href = '/shop.html'; });
     </script>
 </body>
 </html>
