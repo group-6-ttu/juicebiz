@@ -35,11 +35,11 @@ spring.session.store-type=none
 # ---- Email (Gmail SMTP) ----
 # Set juicebiz.mail.enabled=false to disable all notification emails (app runs without mail config).
 juicebiz.mail.enabled=true
-juicebiz.mail.from=munirissah2092@gmail.com
+juicebiz.mail.from=yourname@gmail.com
 # Gmail: use a Gmail address and an App Password (see SETUP.md). Leave blank to skip sending.
 spring.mail.host=smtp.gmail.com
 spring.mail.port=587
-spring.mail.username=username@gmail.com
+spring.mail.username=yourname@gmail.com
 spring.mail.password=password
 spring.mail.properties.mail.smtp.auth=true
 spring.mail.properties.mail.smtp.starttls.enable=true
