@@ -1,0 +1,3 @@
+# Local config (may contain secrets, DB URLs, mail settings)
+*.properties
+src/main/resources/application.properties

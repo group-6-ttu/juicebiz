@@ -39,7 +39,7 @@ juicebiz.mail.from=munirissah2092@gmail.com
 # Gmail: use a Gmail address and an App Password (see SETUP.md). Leave blank to skip sending.
 spring.mail.host=smtp.gmail.com
 spring.mail.port=587
-spring.mail.username=munirissah2092@gmail.com
-spring.mail.password=jivq cpgk jagp kfav
+spring.mail.username=username@gmail.com
+spring.mail.password=password
 spring.mail.properties.mail.smtp.auth=true
 spring.mail.properties.mail.smtp.starttls.enable=true
